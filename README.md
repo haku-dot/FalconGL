@@ -12,105 +12,49 @@ FalconGL is an open-source 3D graphics library designed to make efficient use of
 
 Advances in web graphics have made sophisticated 3D experiences possible in the browser. Yet developers working on embedded devices with limited memory and processing power still have few options.
 
-FalconGL aims to close that gap. We use devices with **256–512 MB of total system RAM** as a design reference and aim to support a wide range of environments with WebGL 2. This memory range is a design target. We have yet to verify compatibility on those devices.
+FalconGL aims to close that gap. We use devices with **256–512 MB of total system RAM** as a design reference and aim to support a wide range of environments with WebGL 2.
+
+> **Compatibility** — This memory range is a design target. We have yet to verify compatibility on those devices.
 
 Our goal is to combine the small memory footprint that embedded systems need with the ease of use that web developers expect. Developers should be able to build 3D scenes without having to manage low-level rendering operations or memory allocation themselves.
 
 ## Design Philosophy
 
-### Memory First
-
-Memory efficiency guides our design decisions.
-
-- Minimize runtime memory usage.
-- Use GPU memory efficiently.
-- Avoid keeping redundant copies of data.
-- Make memory usage predictable.
-- Keep memory usage stable during long-running sessions.
-
-### Lightweight by Design
-
-- Keep the core small and self-contained.
-- Let developers include only the modules they need.
-- Initialize features only when needed.
-- Minimize external dependencies.
-
-### Simple and Intuitive
-
-- Provide a simple, consistent API.
-- Keep initial setup to a minimum.
-- Support type-safe development.
-- Handle low-level rendering and resource management behind the API.
-
-### Framework Agnostic
-
-FalconGL should work independently of any web framework.
-
-- Support direct use from JavaScript and TypeScript.
-- Make it easy to add 3D graphics to existing web applications.
-- Allow developers to integrate FalconGL with their framework of choice.
-
-### Efficient Rendering
-
-- Reduce CPU and GPU workloads.
-- Skip unnecessary rendering work.
-- Minimize dynamic memory allocation.
-- Share and reuse rendering resources.
-- Reduce power consumption.
-
-### Measurable Performance
-
-We aim to measure performance consistently and use the results to guide improvements.
-
-- Build reproducible benchmarks.
-- Track memory usage.
-- Detect performance regressions.
-- Test on physical devices.
-- Publish measurement methods and results.
+| Principle | What it means for development |
+| --- | --- |
+| Memory First | Keep CPU and GPU memory use predictable. Avoid duplicate data and keep usage stable over long sessions. |
+| Lightweight by Design | Keep the core small and self-contained. Minimize dependencies and initialize optional modules only when needed. |
+| Simple and Intuitive | Provide a consistent, type-safe API with minimal setup. Handle low-level rendering and resource management internally. |
+| Framework Agnostic | Support direct use in JavaScript and TypeScript, including existing applications and frameworks. |
+| Efficient Rendering | Skip redundant draws, minimize allocations and reuse resources to reduce CPU load, GPU load and power consumption. |
+| Measurable Performance | Track memory and regressions with reproducible benchmarks. Test on physical devices and publish methods and results. |
 
 ## Use Cases
 
-FalconGL aims to be a general-purpose 3D graphics library. Potential applications include the following.
+FalconGL is designed as a general-purpose library.
 
-- Embedded user interfaces
-- Automotive displays
-- Industrial control panels
-- Digital signage
-- 3D model viewers
-- Real-time data visualization
-- Interactive web content
-- Games and simulations
+| Area | Examples |
+| --- | --- |
+| Embedded interfaces | Automotive displays, industrial control panels, digital signage |
+| Visualization | 3D model viewers, real-time data displays |
+| Interactive experiences | Web content, games and simulations |
 
 ## Project Scope
 
-FalconGL focuses on the foundations of 3D rendering.
+### Planned core
 
-### Core Features
+| Area | Features |
+| --- | --- |
+| Scenes | 3D math, scene management, cameras |
+| Objects | Geometry, meshes, materials, textures |
+| Drawing | Lighting and rendering |
+| Resources | Resource management and memory usage monitoring |
 
-The planned core covers the following areas.
+### Optional modules under consideration
 
-- 3D math
-- Scene management
-- Cameras
-- Geometry
-- Meshes
-- Materials
-- Textures
-- Lighting
-- Rendering
-- Resource management
-- Memory usage monitoring
-
-### Extensibility
-
-To keep the core lightweight, we are considering separate, optional modules for the following features.
-
-- 3D model loaders
-- Animation
-- Particle systems
-- Post-processing
-- Advanced lighting
-- Debugging tools
+- **Assets and motion** — 3D model loaders and animation
+- **Visual effects** — Particle systems, post-processing and advanced lighting
+- **Developer tools** — Debugging tools
 
 ## Non-Goals
 
@@ -129,4 +73,4 @@ FalconGL is in the early stages of development. The API, internal architecture, 
 
 ## License
 
-FalconGL is licensed under the MIT License.
+FalconGL is licensed under the [MIT License](LICENSE).
