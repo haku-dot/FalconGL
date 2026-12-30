@@ -3,7 +3,7 @@
 ## Review checklist
 
 - Link related issues and explain the purpose and scope.
-- Describe compatibility and any breaking changes.
+- For public API changes, follow the [backward compatibility policy](../architecture/api-design.md#backward-compatibility). Show the effect on existing callers and link any migration guidance.
 - Report [verification results](testing.md) and skipped checks.
 
 ## Performance evidence
