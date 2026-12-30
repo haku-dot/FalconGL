@@ -1,5 +1,7 @@
 # FalconGL
 
+English · [日本語](README.ja.md)
+
 **High performance. Low footprint.**
 
 FalconGL is an open-source 3D graphics library designed to make efficient use of memory while keeping 3D development simple. It aims to bring smooth 3D rendering to a wide range of devices, from embedded systems to desktop and mobile browsers.
