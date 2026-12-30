@@ -1,7 +1,35 @@
 # Development tools
 
-Use Node.js 24, the pnpm version pinned in package.json and Google Chrome. Run `pnpm install --frozen-lockfile` from the repository root, then `pnpm check`.
+## Prerequisites
 
-The check runs strict TypeScript checks on the library, ESLint, Prettier, Vitest, Vite and a Playwright smoke test against the built ES module. Run `pnpm build` before running `pnpm test:browser` separately. Set CHROME_CHANNEL to chromium to use a Playwright-installed Chromium.
+| Tool | Version or setting |
+| --- | --- |
+| Node.js | 24 |
+| pnpm | Use the version pinned in [package.json](../../package.json). |
+| Browser | Google Chrome by default. Set `CHROME_CHANNEL=chromium` for Playwright-installed Chromium. |
+
+## Run all checks
+
+From the repository root, install the locked dependencies and run the checks in order.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm check
+```
+
+## Run an individual check
+
+| Command | What it checks or produces |
+| --- | --- |
+| `pnpm typecheck` | Strict TypeScript checks for the library |
+| `pnpm lint` | ESLint checks for source and tests |
+| `pnpm format` | Prettier formatting check without rewriting files |
+| `pnpm test` | Vitest import test in Node.js |
+| `pnpm build` | ES module and type declarations in `dist/` |
+| `pnpm test:browser` | Playwright import test for the built module |
+
+**Run `pnpm build` before `pnpm test:browser`** when running these steps separately.
+
+## Current coverage
 
 The entry point is intentionally empty until the first public API is approved. The smoke tests cover module loading only. The package is private to prevent accidental publication.
