@@ -1,0 +1,5 @@
+#!/bin/sh
+if test "$(git symbolic-ref -q HEAD)" = refs/heads/main; then
+  echo "Direct commits to main are disabled. Create a working branch first." >&2
+  exit 1
+fi
