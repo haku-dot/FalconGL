@@ -1,3 +1,26 @@
 # GitHub settings
 
-Protect the default branch with an active ruleset requiring pull requests and blocking deletion and force pushes. Leave bypass actors empty. Enable merge commits only and disable linear history. Required approvals are currently zero. Leave required conversation resolution off. Introduce required checks once the corresponding CI jobs are stable.
+## Default branch ruleset
+
+| Setting | Value |
+| --- | --- |
+| Enforcement | Active |
+| Require a pull request | On |
+| Required approvals | 0 |
+| Require conversation resolution | Off |
+| Restrict deletions | On |
+| Block force pushes | On |
+| Bypass actors | None |
+| Require linear history | Off |
+
+Enable required status checks once the corresponding CI jobs are stable.
+
+## Repository merge options
+
+| Merge method | Enabled |
+| --- | --- |
+| Create a merge commit | Yes |
+| Squash and merge | No |
+| Rebase and merge | No |
+
+See the [Git workflow](../development/git-workflow.md) for the history policy.

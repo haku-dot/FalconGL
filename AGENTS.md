@@ -1,5 +1,15 @@
 # Agent instructions
 
-Read [the project goals](README.md) and [documentation index](docs/README.md) first. Inspect branch and working tree state. Follow the relevant topic guides. Respect repository protections and obtain explicit owner approval for emergency operations.
+## Before editing
 
-Keep edits scoped. Report tests, skipped checks and outstanding assumptions to the owner in Japanese.
+1. Read the [project goals](README.md) and [guide index](docs/README.md).
+2. Inspect the current branch and working tree.
+3. Follow the guides for the task and keep edits scoped.
+
+## Repository protection
+
+Respect repository protections. Obtain explicit owner approval for emergency operations.
+
+## Handoff
+
+Report test results, skipped checks and outstanding assumptions to the owner in Japanese.

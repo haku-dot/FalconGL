@@ -1,5 +1,20 @@
 # Memory management
 
-Initialize optional state on demand. Reuse scratch space within a rendering pass and avoid exposing it as persistent object state. Prefer contiguous numeric storage for large collections. Bound caches or provide explicit release.
+## Allocation and reuse
 
-Assign each GPU resource an owner. Make disposal safe to repeat. Track shared ownership and handle context loss. Discard CPU data only when required queries and recovery remain possible. Verify changes using the [performance guide](../development/performance.md).
+| Resource | Strategy |
+| --- | --- |
+| Optional state | Initialize on demand |
+| Scratch space | Reuse within the rendering pass. Keep it private to the pass. |
+| Large numeric collections | Prefer contiguous storage |
+| Caches | Set bounds or provide explicit release |
+
+## GPU resource lifetime
+
+1. Assign an owner and track any shared ownership.
+2. Before discarding CPU data, confirm that required queries and recovery still work.
+3. Handle context loss and make repeated disposal safe.
+
+## Verification
+
+Measure changes using the [performance guide](../development/performance.md).

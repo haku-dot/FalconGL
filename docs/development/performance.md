@@ -1,7 +1,36 @@
 # Performance evaluation
 
-Initial research targets are a core bundle of at most 10 KiB gzip and an average increase of at most 512 bytes per additional object. Aim for zero temporary allocations from the library during steady rendering. These targets are provisional.
+## Provisional targets
 
-For the object metric, share geometry and material among rotating cubes at 800×480 without textures or antialiasing. Compare 100 and 1,000 objects after warm-up and GC. Divide the difference in used JS heap plus backing storage by 900. Report each component and the median of at least three fresh runs.
+| Metric | Target |
+| --- | --- |
+| Core bundle after gzip | ≤ 10 KiB |
+| Average memory increase per additional object | ≤ 512 bytes |
+| Temporary allocations by the library during steady rendering | Aim for zero |
 
-Record revision, hardware, browser, GPU backend and workload. Compare before and after under identical conditions. Report peak and retained memory separately. Label GPU estimates explicitly. Track frame times, GC, idle behavior and long-run growth. Do not sum OS process memory with overlapping heap measurements.
+## Measure the cost per object
+
+1. Render rotating cubes at 800 × 480 with shared geometry and material. Disable textures and antialiasing.
+2. Warm up at 100 objects, run garbage collection and record used JS heap and backing storage.
+3. Repeat at 1,000 objects in the same run.
+4. Calculate the per-object increase in bytes using the formula below.
+5. Repeat the experiment in at least three fresh runs. Report both components and the median per-object increase.
+
+```text
+heapDelta    = heap1000 - heap100
+storageDelta = backing1000 - backing100
+bytesPerObject = (heapDelta + storageDelta) / 900
+```
+
+## Report results
+
+Compare revisions under identical conditions.
+
+| Category | Record |
+| --- | --- |
+| Environment | Revision, hardware, browser, GPU backend and workload |
+| Memory | Peak and retained usage separately, plus long-run growth |
+| GPU | Label estimates explicitly |
+| Runtime | Frame times, garbage collection and idle behavior |
+
+**Avoid double counting.** OS process memory can already include the measured heap. Keep those figures separate.

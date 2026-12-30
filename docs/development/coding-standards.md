@@ -1,5 +1,26 @@
 # Coding standards
 
-Use strict TypeScript, explicit public types and TSDoc for public APIs. Prefer unknown with narrowing over any. Avoid mutable global state. Document non-obvious trade-offs in English.
+## Naming
 
-Use PascalCase for types, classes and class filenames, camelCase for functions and variables, and UPPER_SNAKE_CASE for shared constants. Name tests after their subject with the .test.ts suffix.
+| Element | Convention | Example |
+| --- | --- | --- |
+| Class | PascalCase | `WebGLRenderer` |
+| Interface | PascalCase | `RendererOptions` |
+| Type alias | PascalCase | `VectorLike` |
+| Function | camelCase | `createBuffer` |
+| Variable | camelCase | `vertexCount` |
+| Shared constant | UPPER_SNAKE_CASE | `MAX_TEXTURE_SIZE` |
+| Class file | Class name + `.ts` | `Matrix4.ts` |
+| Test file | Subject + `.test.ts` | `Matrix4.test.ts` |
+
+## TypeScript
+
+- Enable strict mode and declare public types explicitly.
+- Prefer `unknown` with type narrowing over `any`.
+- Avoid mutable global state.
+
+## Documentation in code
+
+Use TSDoc for public APIs. Explain non-obvious trade-offs in English.
+
+See [Public API design](../architecture/api-design.md) for ownership and lifetime requirements.
