@@ -1,0 +1,10 @@
+#!/bin/sh
+"$(dirname "$0")/pre-commit" || exit 1
+subject=$(head -n 1 "$1")
+case "$subject" in
+  'Merge '*|'Revert "'*'"') exit 0 ;;
+esac
+if ! printf '%s\n' "$subject" | grep -Eq '^(feat|fix|perf|refactor|test|docs|build|ci|chore|style|revert)(\([[:alnum:]_./-]+\))?!?: [^[:space:]].*$'; then
+  echo "Use a Conventional Commit subject, e.g. docs: describe rendering." >&2
+  exit 1
+fi
