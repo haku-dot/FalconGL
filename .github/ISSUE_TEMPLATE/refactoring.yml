@@ -1,0 +1,36 @@
+name: Refactoring
+description: Suggest an internal design improvement.
+body:
+  - type: markdown
+    attributes:
+      value: Search existing issues first. Remove credentials and personal information before posting.
+  - type: textarea
+    id: current
+    attributes:
+      label: "Current design and problem"
+    validations:
+      required: true
+  - type: textarea
+    id: proposed
+    attributes:
+      label: "Proposed change and scope"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: "Acceptance criteria"
+    validations:
+      required: true
+  - type: textarea
+    id: api
+    attributes:
+      label: "API compatibility and migration"
+    validations:
+      required: false
+  - type: textarea
+    id: trade-offs
+    attributes:
+      label: "Trade-offs"
+    validations:
+      required: false
