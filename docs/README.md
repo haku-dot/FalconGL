@@ -1,0 +1,16 @@
+# Contributor guides
+
+- [Git workflow](development/git-workflow.md)
+- [Commit messages](development/commit-convention.md)
+- [Coding standards](development/coding-standards.md)
+- [Testing](development/testing.md)
+- [Performance evaluation](development/performance.md)
+- [Dependencies](development/dependencies.md)
+- [Issues](development/issue-management.md)
+- [Pull requests](development/pull-request.md)
+- [Documentation](development/documentation.md)
+- [Public API design](architecture/api-design.md)
+- [Memory management](architecture/memory-management.md)
+- [GitHub settings](operations/repository-settings.md)
+- [Recovery](operations/rollback.md)
+- [Architecture decisions](decisions/README.md)
