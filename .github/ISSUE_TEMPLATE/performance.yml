@@ -1,0 +1,36 @@
+name: Performance
+description: Report a regression or propose a measurable improvement.
+body:
+  - type: markdown
+    attributes:
+      value: Search existing issues first. Remove credentials and personal information before posting.
+  - type: textarea
+    id: metric
+    attributes:
+      label: "Metric and current result"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "Expected result"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: "Reproduction and benchmark method"
+    validations:
+      required: true
+  - type: textarea
+    id: device
+    attributes:
+      label: "Device, browser, GPU and RAM"
+    validations:
+      required: false
+  - type: textarea
+    id: optimization
+    attributes:
+      label: "Optimization and trade-offs"
+    validations:
+      required: false

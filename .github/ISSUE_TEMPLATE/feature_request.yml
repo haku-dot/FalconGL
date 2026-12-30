@@ -1,0 +1,36 @@
+name: Feature request
+description: Propose a use case or API.
+body:
+  - type: markdown
+    attributes:
+      value: Search existing issues first. Remove credentials and personal information before posting.
+  - type: textarea
+    id: problem
+    attributes:
+      label: "Problem and motivation"
+    validations:
+      required: true
+  - type: textarea
+    id: proposed
+    attributes:
+      label: "Proposed behavior or API"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: "Acceptance criteria"
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: "Alternatives"
+    validations:
+      required: false
+  - type: textarea
+    id: expected
+    attributes:
+      label: "Expected memory and performance impact"
+    validations:
+      required: false
