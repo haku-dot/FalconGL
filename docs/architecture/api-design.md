@@ -77,25 +77,33 @@ Context loss ends the session automatically. The engine does not request restora
 
 Use public constructors for independent values such as `Vector2`, `Vector3`, `Matrix3`, `Matrix4` and `Quaternion`. These values need no engine, scene registration or GPU cleanup. Once published, their constructors and runtime class identity become part of the compatibility contract.
 
+Math operations that return a value leave their operands unchanged. Use an
+`Into` operation with the corresponding mutable output type to reuse storage.
+
 #### Vector3 operations
 
-`Vector3` stores three writable components. Each omitted constructor argument
-defaults to zero. Use `set(x, y, z)` to replace the components of an existing
-vector.
+`Vector3` is an immutable value. Each omitted constructor argument defaults
+to zero. Operations accept any `Vector3Like` as a vector operand.
 
-- `add`, `subtract`, `scale`, `cross` and `normalize` write into the receiver by
-  default. Pass an output vector to write to it instead. These methods return
-  the output and support using either operand as the output.
+- `add`, `subtract`, `scale`, `cross` and `normalize` return immutable
+  vectors and leave their operands unchanged.
+- The corresponding `addInto`, `subtractInto`, `scaleInto`, `crossInto` and
+  `normalizeInto` operations write into a caller-owned `MutableVector3` and
+  return it. The output may also be an operand.
 - `dot` and `length` return numbers and leave their operands unchanged.
-- `normalize` writes `(0, 0, 0)` for a zero-length vector, even when the output
-  already contains a different value.
+- For a zero-length vector, `normalize` returns `Vector3.ZERO` and
+  `normalizeInto` overwrites the output with `(0, 0, 0)`.
 
-`Vector3.ZERO` and `Vector3.ONE` are shared, read-only component values for
-`(0, 0, 0)` and `(1, 1, 1)`. Pass them as operands to methods such as
-`vector.add(Vector3.ONE)`. An output must be a writable `Vector3`.
+`Vector3.ZERO` and `Vector3.ONE` are shared values for `(0, 0, 0)` and
+`(1, 1, 1)`. Pass them as operands to methods such as `vector.add(Vector3.ONE)`.
 
 `Vector3.UNIT_X`, `Vector3.UNIT_Y` and `Vector3.UNIT_Z` provide shared,
 read-only values for the positive X, Y and Z unit directions, respectively.
+
+When migrating in-place calculations, assign the returned value
+(`v = v.normalize()`) or keep a `MutableVector3` and explicitly write into it
+(`v.normalizeInto(v)`). Use `MutableVector3.set(x, y, z)` to replace components
+in reusable storage.
 
 #### Matrix4 conventions
 
@@ -103,31 +111,36 @@ read-only values for the positive X, Y and Z unit directions, respectively.
 | --- | --- |
 | Coordinates | Right-handed. Positive angles follow the right-hand rule and are expressed in radians. |
 | Layout | Column-major. The element at row `r`, column `c` has index `4 * c + r`. Translation occupies indices 12–14. |
-| Multiplication | Column vectors. `a.multiply(b, out)` computes `A × B`, so `B` acts first. The model, view and projection order is `P × V × M × point`. |
+| Multiplication | Column vectors. `a.multiply(b)` and `a.multiplyInto(b, out)` compute `A × B`, so `B` acts first. The model, view and projection order is `P × V × M × point`. |
 
-`new Matrix4()` creates an identity matrix. `setIdentity`, `setTranslation`,
-`setScale` and `setRotationX/Y/Z` replace the receiver with the specified
-transform. `set` accepts 16 elements in column-major order. `writeTo` copies
-them to a caller-owned `Float32Array` or `Float64Array` with room for 16
-elements. A `Float32Array` can be passed to WebGL's `uniformMatrix4fv` with
-`transpose` set to `false`.
+`Matrix4` is immutable. With no arguments, the constructor creates an identity
+matrix. Supply 16 column-major components for a custom matrix, or use
+`Matrix4.fromTranslation`, `fromScale` or `fromRotationX/Y/Z` for common transforms.
+`Matrix4.IDENTITY` and `Matrix4.ZERO` are shared values.
 
-`Matrix4.IDENTITY` and `Matrix4.ZERO` are shared, read-only matrices. All 16
-elements of `Matrix4.ZERO` are zero. Use either constant as a multiplication
-operand and pass a mutable `Matrix4` as the output when calling methods on a
-constant that write a matrix. Attempts to write to a constant throw
-`TypeError`.
+`MutableMatrix4` starts at identity and offers `set`, `setIdentity`,
+`setTranslation`, `setScale` and `setRotationX/Y/Z` to reuse its storage.
+On either matrix type, `writeTo` copies 16 column-major components to a
+caller-owned `Float32Array` or `Float64Array`. A `Float32Array` can be passed
+to WebGL's `uniformMatrix4fv` with `transpose` set to `false`.
 
-`multiply` and `invert` default to writing in place. Supply an output matrix
-to reuse other storage, including either multiplication operand. `invert`
-leaves the output untouched and returns `undefined` when the computed
-determinant is zero or non-finite, or the inverse has non-finite elements.
+`multiply` and `invert` return immutable matrices. `multiplyInto` and
+`invertInto` write to a `MutableMatrix4` and return it on success. The output
+may also be an operand. Both inversion methods return `undefined` when the
+computed determinant is zero or non-finite, or the inverse has non-finite
+elements. `invertInto` preserves the output on failure.
 Inversion uses JavaScript floating-point arithmetic, so extreme magnitudes
 and ill-conditioned matrices can cause overflow, underflow or loss of precision.
 
-`transformPoint(point, out)` multiplies `(x, y, z, 1)` and divides the result
-by its homogeneous `w`. The output vector may also be the input. A zero or
-non-finite `w` returns `undefined` and preserves the output.
+When migrating from an in-place `a.multiply(b)` or `a.invert()`, either
+capture the returned value or keep a `MutableMatrix4` and pass it as the
+output with `a.multiplyInto(b, a)` or `a.invertInto(a)`.
+
+`transformPoint(point)` multiplies `(x, y, z, 1)`, divides by its homogeneous
+`w` and returns an immutable `Vector3`. Use
+`transformPointInto(point, out)` with a `MutableVector3` for caller-owned output.
+The output vector may also be the input. A zero or non-finite `w` returns
+`undefined` and preserves the output.
 
 #### Quaternion rotations
 
@@ -144,12 +157,19 @@ quaternion on each use.
   return `Quaternion.IDENTITY`.
 - `a.multiply(b)` returns the Hamilton product `A × B`, so `B` acts first, as
   with `Matrix4`. The product is not normalized automatically.
-- `toMatrix4(out)` overwrites a caller-owned `Matrix4` with the corresponding
-  rotation. It accepts finite non-unit values, and `q` and `-q` yield the
-  same rotation. All-zero or non-finite components write the identity matrix.
+- `toMatrix4()` returns the corresponding rotation as an immutable matrix.
+  Use `toMatrix4Into(out)` with a `MutableMatrix4` to write into caller-owned
+  storage. Both accept finite non-unit values, and `q` and `-q` yield the same
+  rotation. All-zero or non-finite components produce the identity matrix.
 
-Normalization and multiplication leave their operands unchanged. Matrix
-conversion returns the supplied matrix, allowing callers to reuse its storage.
+Normalization and multiplication leave their operands unchanged.
+
+Use `MutableQuaternion` to reuse quaternion storage. Pass it to
+`Quaternion.fromAxisAngleInto(axis, angle, out)`, `q.normalizeInto(out)` or
+`q.multiplyInto(other, out)`. Each operation returns the supplied output.
+The output may also be an operand. Degenerate inputs to axis-angle conversion
+or normalization overwrite the output with identity. A mutable quaternion
+supports the same calculations and can write its rotation to a matrix.
 
 ## Defaults and integration
 
