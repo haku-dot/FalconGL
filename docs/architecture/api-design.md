@@ -68,6 +68,10 @@ vector.
 - `normalize` writes `(0, 0, 0)` for a zero-length vector, even when the output
   already contains a different value.
 
+`Vector3.ZERO` and `Vector3.ONE` are shared, read-only component values for
+`(0, 0, 0)` and `(1, 1, 1)`. Pass them as operands to methods such as
+`vector.add(Vector3.ONE)`. An output must be a writable `Vector3`.
+
 ## Defaults and integration
 
 - Choose predictable names, minimal setup and low-cost defaults.

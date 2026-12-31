@@ -102,3 +102,23 @@ test.each([Number.MIN_VALUE, Number.MAX_VALUE])(
     expect(vector.length()).toBeCloseTo(1);
   },
 );
+
+test("ZERO and ONE are shared, immutable operands", () => {
+  const zero = Vector3.ZERO;
+  const one = Vector3.ONE;
+
+  expect(zero).toEqual({ x: 0, y: 0, z: 0 });
+  expect(one).toEqual({ x: 1, y: 1, z: 1 });
+  expect(Vector3.ZERO).toBe(zero);
+  expect(Vector3.ONE).toBe(one);
+  expect(Reflect.set(zero, "x", 2)).toBe(false);
+  expect(Reflect.set(one, "z", 2)).toBe(false);
+  expect(Reflect.set(Vector3, "ZERO", one)).toBe(false);
+  expect(Reflect.set(Vector3, "ONE", zero)).toBe(false);
+
+  const vector = new Vector3(2, 3, 4);
+  expect(vector.add(zero)).toEqual({ x: 2, y: 3, z: 4 });
+  expect(vector.dot(one)).toBe(9);
+  expect(vector.subtract(one)).toEqual({ x: 1, y: 2, z: 3 });
+  expect(vector.cross(one)).toEqual({ x: -1, y: 2, z: -1 });
+});

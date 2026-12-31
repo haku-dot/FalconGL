@@ -1,1 +1,1 @@
-export { Vector3 } from "./Vector3";
+export { Vector3, type Vector3Like } from "./Vector3";

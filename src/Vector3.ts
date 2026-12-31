@@ -1,12 +1,32 @@
+/** Three components that can be read by a vector operation. */
+export interface Vector3Like {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+const ZERO: Vector3Like = Object.freeze({ x: 0, y: 0, z: 0 });
+const ONE: Vector3Like = Object.freeze({ x: 1, y: 1, z: 1 });
+
 /**
  * A mutable three-dimensional vector with independently stored components.
  *
  * @remarks
  * Operations that produce a vector write into the receiver by default.
- * Pass an output vector to reuse its storage. The output may be either
- * operand, and the operation returns that same object.
+ * Pass a writable output vector to reuse its storage. It may alias a writable
+ * operand, and the operation returns that same output object.
  */
-export class Vector3 {
+export class Vector3 implements Vector3Like {
+  /** Shared read-only components (0, 0, 0). */
+  static get ZERO(): Vector3Like {
+    return ZERO;
+  }
+
+  /** Shared read-only components (1, 1, 1). */
+  static get ONE(): Vector3Like {
+    return ONE;
+  }
+
   /** Creates a vector. Each omitted component defaults to zero. */
   constructor(
     public x: number = 0,
@@ -23,12 +43,12 @@ export class Vector3 {
   }
 
   /** Writes this vector plus the other vector to the output. */
-  add(other: Vector3, out: Vector3 = this): Vector3 {
+  add(other: Vector3Like, out: Vector3 = this): Vector3 {
     return out.set(this.x + other.x, this.y + other.y, this.z + other.z);
   }
 
   /** Writes this vector minus the other vector to the output. */
-  subtract(other: Vector3, out: Vector3 = this): Vector3 {
+  subtract(other: Vector3Like, out: Vector3 = this): Vector3 {
     return out.set(this.x - other.x, this.y - other.y, this.z - other.z);
   }
 
@@ -38,12 +58,12 @@ export class Vector3 {
   }
 
   /** Returns the dot product without changing either operand. */
-  dot(other: Vector3): number {
+  dot(other: Vector3Like): number {
     return this.x * other.x + this.y * other.y + this.z * other.z;
   }
 
   /** Writes the right-handed cross product of this vector and the other vector. */
-  cross(other: Vector3, out: Vector3 = this): Vector3 {
+  cross(other: Vector3Like, out: Vector3 = this): Vector3 {
     return out.set(
       this.y * other.z - this.z * other.y,
       this.z * other.x - this.x * other.z,
