@@ -53,18 +53,16 @@ test("creating and disposing engines clears pixels and releases the canvas", asy
       gl.clearColor(1, 0, 1, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
       const before = readPixel();
-      const engine = createEngine(canvas);
-      const after = readPixel();
-      let duplicateError;
-      try {
-        createEngine(canvas);
-      } catch (error) {
-        duplicateError = (error as Error).message;
+      const result = createEngine(canvas);
+      if (!result.ok) {
+        throw new Error(result.reason);
       }
+      const after = readPixel();
+      const duplicate = createEngine(canvas);
 
-      engine.dispose();
-      engine.dispose();
-      cycles.push({ before, after, duplicateError, lost: gl.isContextLost() });
+      result.engine.dispose();
+      result.engine.dispose();
+      cycles.push({ before, after, duplicate, lost: gl.isContextLost() });
     }
     return cycles;
   }, moduleUrl);
@@ -73,7 +71,7 @@ test("creating and disposing engines clears pixels and releases the canvas", asy
     Array.from({ length: 3 }, () => ({
       before: [255, 0, 255, 255],
       after: [0, 0, 0, 0],
-      duplicateError: "The canvas already has an active FalconGL engine.",
+      duplicate: { ok: false, reason: "canvas-in-use" },
       lost: false,
     })),
   );
@@ -92,9 +90,9 @@ test("creation fails when the canvas cannot provide WebGL 2", async ({
       if (!canvas.getContext("2d")) {
         throw new Error("Chrome did not provide a 2D context.");
       }
-      createEngine(canvas);
+      return createEngine(canvas);
     }, moduleUrl),
-  ).rejects.toThrow("WebGL 2 is unavailable on this canvas.");
+  ).resolves.toEqual({ ok: false, reason: "webgl2-unavailable" });
 });
 
 test("context loss ends the old session and allows a new one after restoration", async ({
@@ -106,7 +104,11 @@ test("context loss ends the old session and allows a new one after restoration",
       url
     )) as typeof import("../../src/index");
     const canvas = document.createElement("canvas");
-    const engine = createEngine(canvas);
+    const initial = createEngine(canvas);
+    if (!initial.ok) {
+      throw new Error(initial.reason);
+    }
+    const engine = initial.engine;
     const gl = canvas.getContext("webgl2");
     const extension = gl?.getExtension("WEBGL_lose_context");
     if (!gl || !extension) {
@@ -127,12 +129,7 @@ test("context loss ends the old session and allows a new one after restoration",
     extension.loseContext();
     await lost;
 
-    let lostError;
-    try {
-      createEngine(canvas);
-    } catch (error) {
-      lostError = (error as Error).message;
-    }
+    const whileLost = createEngine(canvas);
 
     const restored = new Promise<void>((resolve) => {
       canvas.addEventListener("webglcontextrestored", () => resolve(), {
@@ -143,17 +140,16 @@ test("context loss ends the old session and allows a new one after restoration",
     setTimeout(() => extension.restoreContext(), 0);
     await restored;
 
-    const newEngine = createEngine(canvas);
-    engine.dispose();
-    engine.dispose();
-    let duplicateError;
-    try {
-      createEngine(canvas);
-    } catch (error) {
-      duplicateError = (error as Error).message;
+    const afterRestore = createEngine(canvas);
+    if (!afterRestore.ok) {
+      throw new Error(afterRestore.reason);
     }
-    newEngine.dispose();
-    return { lostError, duplicateError };
+
+    engine.dispose();
+    engine.dispose();
+    const duplicate = createEngine(canvas);
+    afterRestore.engine.dispose();
+    return { whileLost, duplicate };
   }, moduleUrl);
 
   test.skip(
@@ -161,7 +157,7 @@ test("context loss ends the old session and allows a new one after restoration",
     "WEBGL_lose_context is unavailable in this browser.",
   );
   expect(result).toEqual({
-    lostError: "The WebGL 2 context is lost.",
-    duplicateError: "The canvas already has an active FalconGL engine.",
+    whileLost: { ok: false, reason: "context-lost" },
+    duplicate: { ok: false, reason: "canvas-in-use" },
   });
 });

@@ -1,27 +1,36 @@
 const activeCanvases = new WeakSet<HTMLCanvasElement>();
 
+export type GraphicsDeviceFailure =
+  "canvas-in-use" | "webgl2-unavailable" | "context-lost";
+
 export class GraphicsDevice {
   #canvas: HTMLCanvasElement | undefined;
 
-  constructor(canvas: HTMLCanvasElement) {
+  static create(
+    canvas: HTMLCanvasElement,
+  ): GraphicsDevice | GraphicsDeviceFailure {
     if (activeCanvases.has(canvas)) {
-      throw new Error("The canvas already has an active FalconGL engine.");
+      return "canvas-in-use";
     }
 
     const context = canvas.getContext("webgl2");
     if (!context) {
-      throw new Error("WebGL 2 is unavailable on this canvas.");
+      return "webgl2-unavailable";
     }
     if (context.isContextLost()) {
-      throw new Error("The WebGL 2 context is lost.");
+      return "context-lost";
     }
 
     context.clearColor(0, 0, 0, 0);
     context.clear(context.COLOR_BUFFER_BIT);
     if (context.isContextLost()) {
-      throw new Error("The WebGL 2 context was lost during initialization.");
+      return "context-lost";
     }
 
+    return new GraphicsDevice(canvas);
+  }
+
+  private constructor(canvas: HTMLCanvasElement) {
     this.#canvas = canvas;
     activeCanvases.add(canvas);
     canvas.addEventListener("webglcontextlost", this.#handleContextLoss);
