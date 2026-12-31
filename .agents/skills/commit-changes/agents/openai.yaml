@@ -1,0 +1,4 @@
+interface:
+  display_name: "Commit Changes"
+  short_description: "Split reviewed changes into atomic Git commits"
+  default_prompt: "Use $commit-changes to commit the requested changes in logical steps."
