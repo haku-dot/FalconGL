@@ -1,1 +1,1 @@
-export {};
+export { Vector3 } from "./Vector3";

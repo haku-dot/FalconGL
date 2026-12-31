@@ -55,6 +55,19 @@ An engine factory method can delegate resource creation to the resource manager.
 
 Use public constructors for independent values such as `Vector2`, `Vector3`, `Matrix3`, `Matrix4` and `Quaternion`. These values need no engine, scene registration or GPU cleanup. Once published, their constructors and runtime class identity become part of the compatibility contract.
 
+#### Vector3 operations
+
+`Vector3` stores three writable components. Each omitted constructor argument
+defaults to zero. Use `set(x, y, z)` to replace the components of an existing
+vector.
+
+- `add`, `subtract`, `scale`, `cross` and `normalize` write into the receiver by
+  default. Pass an output vector to write to it instead. These methods return
+  the output and support using either operand as the output.
+- `dot` and `length` return numbers and leave their operands unchanged.
+- `normalize` writes `(0, 0, 0)` for a zero-length vector, even when the output
+  already contains a different value.
+
 ## Defaults and integration
 
 - Choose predictable names, minimal setup and low-cost defaults.
