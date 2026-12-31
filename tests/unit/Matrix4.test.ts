@@ -174,6 +174,23 @@ test("inverts a dense projective matrix on both sides", () => {
   }
 });
 
+test("inverts a matrix whose determinant has an overflowing reciprocal", () => {
+  const value = 2 ** -260;
+  // prettier-ignore
+  const matrix = new Matrix4().set(
+    value, 0, 0, 0,
+    0, value, 0, 0,
+    0, 0, value, 0,
+    0, 0, 0, value,
+  );
+  const inverse = new Matrix4();
+
+  expect(matrix.invert(inverse)).toBe(inverse);
+  expect(elements(matrix.multiply(inverse, inverse))).toEqual(
+    elements(new Matrix4()),
+  );
+});
+
 test.each([0, Number.MIN_VALUE, Number.POSITIVE_INFINITY])(
   "leaves both outputs unchanged when a scale of %s cannot be inverted",
   (scale) => {

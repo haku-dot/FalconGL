@@ -122,25 +122,27 @@ export class Matrix4 {
   multiply(other: Matrix4, out: Matrix4 = this): Matrix4 {
     const a = this.#elements;
     const b = other.#elements;
-    // Evaluate every column before committing writes to an aliased output.
-    return out.set(
-      a[0] * b[0] + a[4] * b[1] + a[8] * b[2] + a[12] * b[3],
-      a[1] * b[0] + a[5] * b[1] + a[9] * b[2] + a[13] * b[3],
-      a[2] * b[0] + a[6] * b[1] + a[10] * b[2] + a[14] * b[3],
-      a[3] * b[0] + a[7] * b[1] + a[11] * b[2] + a[15] * b[3],
-      a[0] * b[4] + a[4] * b[5] + a[8] * b[6] + a[12] * b[7],
-      a[1] * b[4] + a[5] * b[5] + a[9] * b[6] + a[13] * b[7],
-      a[2] * b[4] + a[6] * b[5] + a[10] * b[6] + a[14] * b[7],
-      a[3] * b[4] + a[7] * b[5] + a[11] * b[6] + a[15] * b[7],
-      a[0] * b[8] + a[4] * b[9] + a[8] * b[10] + a[12] * b[11],
-      a[1] * b[8] + a[5] * b[9] + a[9] * b[10] + a[13] * b[11],
-      a[2] * b[8] + a[6] * b[9] + a[10] * b[10] + a[14] * b[11],
-      a[3] * b[8] + a[7] * b[9] + a[11] * b[10] + a[15] * b[11],
-      a[0] * b[12] + a[4] * b[13] + a[8] * b[14] + a[12] * b[15],
-      a[1] * b[12] + a[5] * b[13] + a[9] * b[14] + a[13] * b[15],
-      a[2] * b[12] + a[6] * b[13] + a[10] * b[14] + a[14] * b[15],
-      a[3] * b[12] + a[7] * b[13] + a[11] * b[14] + a[15] * b[15],
-    );
+    const result = out.#elements;
+
+    // Cache the left operand before writing. Each right column is read before
+    // its result column is written, so either operand can also be the output.
+    // prettier-ignore
+    const a00 = a[0], a01 = a[4], a02 = a[8], a03 = a[12],
+          a10 = a[1], a11 = a[5], a12 = a[9], a13 = a[13],
+          a20 = a[2], a21 = a[6], a22 = a[10], a23 = a[14],
+          a30 = a[3], a31 = a[7], a32 = a[11], a33 = a[15];
+
+    for (let column = 0; column < 16; column += 4) {
+      const x = b[column]!;
+      const y = b[column + 1]!;
+      const z = b[column + 2]!;
+      const w = b[column + 3]!;
+      result[column] = a00 * x + a01 * y + a02 * z + a03 * w;
+      result[column + 1] = a10 * x + a11 * y + a12 * z + a13 * w;
+      result[column + 2] = a20 * x + a21 * y + a22 * z + a23 * w;
+      result[column + 3] = a30 * x + a31 * y + a32 * z + a33 * w;
+    }
+    return out;
   }
 
   /**
@@ -176,7 +178,8 @@ export class Matrix4 {
       return undefined;
     }
 
-    // Divide the transposed cofactors by the determinant before writing output.
+    // Divide directly so a finite inverse can still be returned when the
+    // reciprocal of a very small determinant would overflow.
     const i00 =
       (m[5] * right23 - m[6] * right13 + m[7] * right12) / determinant;
     const i01 =
