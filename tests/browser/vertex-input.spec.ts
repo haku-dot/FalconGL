@@ -149,6 +149,86 @@ test("draws an indexed triangle twice with the same GPU resources", async ({
   });
 });
 
+test("rejects Float32 arrays bound to integer shader attributes before drawing", async ({
+  page,
+  deviceUrl,
+}) => {
+  const result = await page.evaluate(async (url) => {
+    const { GraphicsDevice } = (await import(
+      url
+    )) as typeof import("../../src/graphics/GraphicsDevice");
+    const canvas = document.createElement("canvas");
+    canvas.width = 32;
+    canvas.height = 32;
+    const gl = canvas.getContext("webgl2");
+    const device = GraphicsDevice.create(canvas);
+    if (!gl || !device) throw new Error("WebGL 2 unavailable.");
+
+    const vertices = new Float32Array([-1, -1, 1, -1, 0, 1]);
+    const indices = new Uint16Array([0, 1, 2]);
+    const layout = [{ location: 0, size: 2 }] as const;
+    const input = device.createVertexInput(vertices, indices, [
+      ...layout,
+      { location: 1, size: 2 },
+    ]);
+    const errors = [];
+    const pixels = [];
+    const bindingChanges = [];
+    for (const type of ["ivec2", "uvec2"]) {
+      const program = device.createProgram(
+        `#version 300 es
+        layout(location = 0) in vec2 position;
+        layout(location = 1) in ${type} offset;
+        void main() { gl_Position = vec4(position + vec2(offset), 0.0, 1.0); }`,
+        `#version 300 es
+        precision mediump float;
+        out vec4 color;
+        void main() { color = vec4(1.0); }`,
+      );
+      if (type === "ivec2") {
+        gl.vertexAttribI4i(1, 0, 0, 0, 1);
+      } else {
+        gl.vertexAttribI4ui(1, 0, 0, 0, 1);
+      }
+      try {
+        device.drawIndexedTriangles(program, input);
+      } catch (error) {
+        errors.push((error as Error).message);
+      }
+      bindingChanges.push(
+        gl.getParameter(gl.CURRENT_PROGRAM) !== null ||
+          gl.getParameter(gl.VERTEX_ARRAY_BINDING) !== null,
+      );
+      // Resource creation checks for errors left on the context.
+      const validInput = device.createVertexInput(vertices, indices, layout);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      device.drawIndexedTriangles(program, validInput);
+      const pixel = new Uint8Array(4);
+      gl.readPixels(16, 16, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      pixels.push(Array.from(pixel));
+      device.deleteProgram(program);
+      device.deleteVertexInput(validInput);
+    }
+    const glError = gl.getError();
+    device.dispose();
+    return { errors, bindingChanges, pixels, glError };
+  }, deviceUrl);
+
+  expect(result).toEqual({
+    errors: [
+      'Integer vertex attribute "offset" at location 1 cannot use a Float32 vertex array.',
+      'Integer vertex attribute "offset" at location 1 cannot use a Float32 vertex array.',
+    ],
+    bindingChanges: [false, false],
+    pixels: [
+      [255, 255, 255, 255],
+      [255, 255, 255, 255],
+    ],
+    glError: 0,
+  });
+});
+
 test("uploads interleaved attributes and indices once and reuses the VAO", async ({
   page,
   deviceUrl,

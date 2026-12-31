@@ -19,12 +19,19 @@ interface OwnedVertexInput {
   readonly vao: WebGLVertexArrayObject;
   readonly vertexBuffer: WebGLBuffer;
   readonly indexBuffer: WebGLBuffer;
+  readonly floatAttributeLocations: readonly number[];
+}
+
+interface IntegerVertexAttribute {
+  readonly name: string;
+  readonly location: number;
 }
 
 export class GraphicsDevice {
   #canvas: HTMLCanvasElement | undefined;
   #context: WebGL2RenderingContext | undefined;
-  #programs: Set<WebGLProgram> | undefined;
+  #programs:
+    Map<WebGLProgram, readonly IntegerVertexAttribute[] | null> | undefined;
   #vertexInputs: Map<VertexInput, OwnedVertexInput> | undefined;
 
   static create(canvas: HTMLCanvasElement): GraphicsDevice | undefined {
@@ -88,13 +95,14 @@ export class GraphicsDevice {
           `WebGL 2 program link failed: ${gl.getProgramInfoLog(program) || "No diagnostic available."}`,
         );
       }
+      const integerAttributes = getIntegerVertexAttributes(gl, program);
       if (gl.isContextLost()) {
         throw new Error("The WebGL 2 device is unavailable.");
       }
       // Detach before deleting to release shader storage after a successful link.
       gl.detachShader(program, vertex);
       gl.detachShader(program, fragment);
-      (this.#programs ??= new Set()).add(program);
+      (this.#programs ??= new Map()).set(program, integerAttributes);
       linked = true;
       return program;
     } finally {
@@ -201,6 +209,7 @@ export class GraphicsDevice {
         vao,
         vertexBuffer,
         indexBuffer,
+        floatAttributeLocations: attributes.map(({ location }) => location),
       });
       registered = true;
       return input;
@@ -235,12 +244,22 @@ export class GraphicsDevice {
     if (!gl || gl.isContextLost()) {
       throw new Error("The WebGL 2 device is unavailable.");
     }
-    if (!this.#programs?.has(program)) {
+    const integerAttributes = this.#programs?.get(program);
+    if (integerAttributes === undefined) {
       throw new Error("The program does not belong to this device.");
     }
     const owned = this.#vertexInputs?.get(input);
     if (!owned) {
       throw new Error("The vertex input does not belong to this device.");
+    }
+    if (integerAttributes) {
+      for (const { name, location } of integerAttributes) {
+        if (owned.floatAttributeLocations.includes(location)) {
+          throw new Error(
+            `Integer vertex attribute "${name}" at location ${location} cannot use a Float32 vertex array.`,
+          );
+        }
+      }
     }
 
     gl.useProgram(program);
@@ -277,7 +296,7 @@ export class GraphicsDevice {
       if (current && this.#programs.has(current)) {
         gl.useProgram(null);
       }
-      for (const program of this.#programs) {
+      for (const program of this.#programs.keys()) {
         gl.deleteProgram(program);
       }
     }
@@ -299,6 +318,32 @@ export class GraphicsDevice {
   #handleContextLoss = (): void => {
     this.dispose();
   };
+}
+
+function getIntegerVertexAttributes(
+  gl: WebGL2RenderingContext,
+  program: WebGLProgram,
+): IntegerVertexAttribute[] | null {
+  const count = gl.getProgramParameter(program, gl.ACTIVE_ATTRIBUTES) as number;
+  let attributes: IntegerVertexAttribute[] | null = null;
+  for (let i = 0; i < count; i++) {
+    const attribute = gl.getActiveAttrib(program, i);
+    switch (attribute?.type) {
+      case gl.INT:
+      case gl.INT_VEC2:
+      case gl.INT_VEC3:
+      case gl.INT_VEC4:
+      case gl.UNSIGNED_INT:
+      case gl.UNSIGNED_INT_VEC2:
+      case gl.UNSIGNED_INT_VEC3:
+      case gl.UNSIGNED_INT_VEC4:
+        (attributes ??= []).push({
+          name: attribute.name,
+          location: gl.getAttribLocation(program, attribute.name),
+        });
+    }
+  }
+  return attributes;
 }
 
 function compileShader(
