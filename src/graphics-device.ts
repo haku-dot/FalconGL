@@ -139,11 +139,7 @@ export class GraphicsDevice {
     }
 
     const maxAttributes = gl.getParameter(gl.MAX_VERTEX_ATTRIBS) as number;
-    validateVertexAttributeLayout(
-      attributes,
-      maxAttributes,
-      vertices.byteLength,
-    );
+    assertVertexAttributeLayout(attributes, maxAttributes, vertices.byteLength);
     if (attributes.length === 0 || indices.length === 0) {
       throw new Error("Vertex input requires attributes and indices.");
     }
@@ -313,7 +309,7 @@ function compileShader(
   }
 }
 
-function validateVertexAttributeLayout(
+function assertVertexAttributeLayout(
   attributes: readonly VertexAttribute[],
   maxAttributes: number,
   vertexBufferByteLength: number,
@@ -328,11 +324,9 @@ function validateVertexAttributeLayout(
       offset: byteOffset = 0,
     } = attribute;
 
-    if (
-      !Number.isInteger(location) ||
-      location < 0 ||
-      location >= maxAttributes
-    ) {
+    const isLocationInRange =
+      Number.isInteger(location) && location >= 0 && location < maxAttributes;
+    if (!isLocationInRange) {
       throw new Error(
         `Vertex attribute at index ${i} requires an integer location in [0, ${maxAttributes}).`,
       );
@@ -342,26 +336,22 @@ function validateVertexAttributeLayout(
         `Vertex attribute at location ${location} is declared more than once.`,
       );
     }
-    if (!Number.isInteger(size) || size < 1 || size > 4) {
+    const isSupportedComponentCount =
+      Number.isInteger(size) && size >= 1 && size <= 4;
+    if (!isSupportedComponentCount) {
       throw new Error(
         `Vertex attribute at location ${location} requires an integer component count from 1 to 4.`,
       );
     }
-    if (
-      !Number.isInteger(byteStride) ||
-      byteStride < 0 ||
-      byteStride > MAX_VERTEX_ATTRIB_STRIDE_BYTES ||
-      byteStride % bytesPerComponent !== 0
-    ) {
+    const isSupportedByteStride =
+      byteStride <= MAX_VERTEX_ATTRIB_STRIDE_BYTES &&
+      isFloat32AlignedByteCount(byteStride);
+    if (!isSupportedByteStride) {
       throw new Error(
         `Vertex attribute at location ${location} requires a byte stride from 0 to ${MAX_VERTEX_ATTRIB_STRIDE_BYTES} aligned to Float32.`,
       );
     }
-    if (
-      !Number.isInteger(byteOffset) ||
-      byteOffset < 0 ||
-      byteOffset % bytesPerComponent !== 0
-    ) {
+    if (!isFloat32AlignedByteCount(byteOffset)) {
       throw new Error(
         `Vertex attribute at location ${location} requires a nonnegative byte offset aligned to Float32.`,
       );
@@ -373,6 +363,14 @@ function validateVertexAttributeLayout(
       );
     }
   }
+}
+
+function isFloat32AlignedByteCount(byteCount: number): boolean {
+  return (
+    Number.isInteger(byteCount) &&
+    byteCount >= 0 &&
+    byteCount % Float32Array.BYTES_PER_ELEMENT === 0
+  );
 }
 
 function hasDuplicateLocation(
