@@ -1,0 +1,73 @@
+# Public API design
+
+[Architecture overview](overview.md) · [Memory management](memory-management.md)
+
+## Backward compatibility
+
+**Preserve published APIs by default.** Users should be able to upgrade FalconGL without rewriting working applications. Every breaking change shifts migration and testing costs to users.
+
+Before exporting a symbol, decide whether callers need it and whether we can maintain its contract. Keep implementation details private.
+
+| Contract | Examples of breaking changes |
+| --- | --- |
+| Imports and calls | Removing an export, renaming a method or requiring a new argument |
+| TypeScript types | Rejecting a previously valid input or changing a return type in a way that breaks callers |
+| Documented behavior | Changing a default, mutating an input or shortening the lifetime of a returned buffer |
+
+### When a change is necessary
+
+1. **Prefer a compatible extension.** Add an opt-in option or a new method while preserving existing calls and defaults.
+2. **Justify any exception.** Explain the user impact, why compatible alternatives fall short and how existing applications can migrate. Obtain explicit maintainer approval before proceeding with a breaking change.
+3. **Provide a transition.** When replacing an API, mark the old entry point with `@deprecated`, identify the replacement and keep the old behavior available during the transition. Announce the removal plan and publish a before-and-after example.
+4. **Verify the upgrade.** Test representative calls from the previous release for both TypeScript compatibility and runtime behavior. Cover any intended migration path.
+
+## Choosing a creation API
+
+Choose the creation pattern based on who manages the object's lifetime. The examples below illustrate the design direction. Exact signatures are still under discussion.
+
+```mermaid
+flowchart TD
+    accTitle: Choosing a public creation pattern
+    accDescr: Use public constructors for independent values. Create managed objects through the factory of the appropriate owner.
+    Q{"Standalone math value?"}
+    Q -->|Yes| V["Public constructor<br/>new Vector3()"]
+    Q -->|No| K{"What is being created?"}
+    K -->|Engine| A["createEngine(canvas)"]
+    K -->|Scene or shared resource| B["Engine factory<br/>engine.createGeometry()"]
+    K -->|Scene member| C["Scene factory<br/>scene.createMesh()"]
+```
+
+| What callers need | Creation pattern | Examples |
+| --- | --- | --- |
+| An engine bound to a canvas | Export a factory function | `createEngine(canvas)` |
+| A scene managed by an engine | Use an engine factory method | `engine.createScene()` |
+| An object registered in a scene | Use a scene factory method | `scene.createMesh(...)`, `scene.createCamera(...)` |
+| A resource that can be shared across scenes in an engine | Use an engine factory method | `engine.createGeometry(...)`, `engine.createMaterial(...)`, `engine.createTexture(...)` |
+| A standalone math value | Export a class with a public constructor | `new Vector3(1, 2, 3)`, `new Matrix4()`, `new Quaternion()` |
+
+### Managed objects
+
+Expose the factory and a public TypeScript interface for the returned object. Keep concrete classes private so FalconGL can change allocation, registration and storage without requiring callers to change their code. Factories alone do not reduce memory use.
+
+An engine factory method can delegate resource creation to the resource manager. Keep the renderer, graphics device and memory tracker internal. Callers should never need to construct them or inspect their runtime class.
+
+### Standalone math values
+
+Use public constructors for independent values such as `Vector2`, `Vector3`, `Matrix3`, `Matrix4` and `Quaternion`. These values need no engine, scene registration or GPU cleanup. Once published, their constructors and runtime class identity become part of the compatibility contract.
+
+## Defaults and integration
+
+- Choose predictable names, minimal setup and low-cost defaults.
+- Support direct use from JavaScript and TypeScript.
+- Keep the internal storage layout private.
+
+## What callers need to know
+
+| Question | Document |
+| --- | --- |
+| Who releases the resource? | Ownership and disposal responsibility |
+| Can this call modify its inputs? | Mutation and side effects |
+| How long is the result valid? | Lifetime and reuse |
+| What changes for existing users? | Migration steps for breaking changes |
+
+Offer reusable output parameters when allocating a new result would be expensive. See [Memory management](memory-management.md).
