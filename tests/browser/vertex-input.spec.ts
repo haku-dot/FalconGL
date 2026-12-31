@@ -33,6 +33,122 @@ const test = base.extend<{ deviceUrl: string }>({
 
 test.use({ channel: process.env.CHROME_CHANNEL || "chrome" });
 
+test("draws an indexed triangle twice with the same GPU resources", async ({
+  page,
+  deviceUrl,
+}) => {
+  const result = await page.evaluate(async (url) => {
+    const { GraphicsDevice } = (await import(
+      url
+    )) as typeof import("../../src/graphics/GraphicsDevice");
+    const canvas = document.createElement("canvas");
+    canvas.width = 32;
+    canvas.height = 32;
+    const gl = canvas.getContext("webgl2", { antialias: false });
+    const device = GraphicsDevice.create(canvas);
+    if (!gl || !device) throw new Error("WebGL 2 unavailable.");
+
+    const allocations = { programs: 0, buffers: 0, arrays: 0, uploads: 0 };
+    const createProgram = gl.createProgram.bind(gl);
+    gl.createProgram = () => {
+      allocations.programs++;
+      return createProgram();
+    };
+    const createBuffer = gl.createBuffer.bind(gl);
+    gl.createBuffer = () => {
+      allocations.buffers++;
+      return createBuffer();
+    };
+    const createVertexArray = gl.createVertexArray.bind(gl);
+    gl.createVertexArray = () => {
+      allocations.arrays++;
+      return createVertexArray();
+    };
+    const bufferData = gl.bufferData.bind(gl);
+    gl.bufferData = ((...args: unknown[]) => {
+      allocations.uploads++;
+      Reflect.apply(bufferData, gl, args);
+    }) as typeof gl.bufferData;
+
+    const program = device.createProgram(
+      `#version 300 es
+      layout(location = 0) in vec2 position;
+      void main() { gl_Position = vec4(position, 0.0, 1.0); }`,
+      `#version 300 es
+      precision mediump float;
+      out vec4 color;
+      void main() { color = vec4(0.0, 1.0, 0.0, 1.0); }`,
+    );
+    // The first three vertices are degenerate, so a non-indexed draw fails.
+    const input = device.createVertexInput(
+      new Float32Array([-0.75, -0.75, -0.75, -0.75, 0.75, -0.75, 0, 0.75]),
+      new Uint16Array([1, 2, 3]),
+      [{ location: 0, size: 2 }],
+    );
+
+    const pixel = new Uint8Array(4);
+    const readPixel = (x: number, y: number) => {
+      gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      return Array.from(pixel);
+    };
+    const draw = () => {
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      device.drawIndexedTriangles(program, input);
+      return { interior: readPixel(16, 16), background: readPixel(2, 2) };
+    };
+
+    const first = draw();
+    const vao = gl.getParameter(
+      gl.VERTEX_ARRAY_BINDING,
+    ) as WebGLVertexArrayObject;
+    const vertexBuffer = gl.getVertexAttrib(
+      0,
+      gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING,
+    ) as WebGLBuffer;
+    const indexBuffer = gl.getParameter(
+      gl.ELEMENT_ARRAY_BUFFER_BINDING,
+    ) as WebGLBuffer;
+    // Reset bindings to check that a second draw sets them again.
+    gl.useProgram(null);
+    device.bindVertexInput(null);
+    const second = draw();
+
+    const liveBeforeDispose =
+      gl.isProgram(program) &&
+      gl.isVertexArray(vao) &&
+      gl.isBuffer(vertexBuffer) &&
+      gl.isBuffer(indexBuffer);
+    device.dispose();
+    const released =
+      !gl.isProgram(program) &&
+      !gl.isVertexArray(vao) &&
+      !gl.isBuffer(vertexBuffer) &&
+      !gl.isBuffer(indexBuffer);
+    return {
+      first,
+      second,
+      allocations,
+      liveBeforeDispose,
+      released,
+      glError: gl.getError(),
+    };
+  }, deviceUrl);
+
+  const expectedPixels = {
+    interior: [0, 255, 0, 255],
+    background: [0, 0, 0, 255],
+  };
+  expect(result).toEqual({
+    first: expectedPixels,
+    second: expectedPixels,
+    allocations: { programs: 1, buffers: 2, arrays: 1, uploads: 2 },
+    liveBeforeDispose: true,
+    released: true,
+    glError: 0,
+  });
+});
+
 test("uploads interleaved attributes and indices once and reuses the VAO", async ({
   page,
   deviceUrl,

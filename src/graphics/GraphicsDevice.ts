@@ -229,6 +229,25 @@ export class GraphicsDevice {
     gl.bindVertexArray(owned?.vao ?? null);
   }
 
+  // Submit the entire index buffer as triangles using existing device resources.
+  drawIndexedTriangles(program: WebGLProgram, input: VertexInput): void {
+    const gl = this.#context;
+    if (!gl || gl.isContextLost()) {
+      throw new Error("The WebGL 2 device is unavailable.");
+    }
+    if (!this.#programs?.has(program)) {
+      throw new Error("The program does not belong to this device.");
+    }
+    const owned = this.#vertexInputs?.get(input);
+    if (!owned) {
+      throw new Error("The vertex input does not belong to this device.");
+    }
+
+    gl.useProgram(program);
+    gl.bindVertexArray(owned.vao);
+    gl.drawElements(gl.TRIANGLES, input.indexCount, input.indexType, 0);
+  }
+
   deleteVertexInput(input: VertexInput): void {
     const owned = this.#vertexInputs?.get(input);
     if (!owned) {
