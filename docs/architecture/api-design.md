@@ -1,5 +1,7 @@
 # Public API design
 
+[Architecture overview](overview.md) · [Memory management](memory-management.md)
+
 ## Backward compatibility
 
 **Preserve published APIs by default.** Users should be able to upgrade FalconGL without rewriting working applications. Every breaking change shifts migration and testing costs to users.
@@ -22,6 +24,18 @@ Before exporting a symbol, decide whether callers need it and whether we can mai
 ## Choosing a creation API
 
 Choose the creation pattern based on who manages the object's lifetime. The examples below illustrate the design direction. Exact signatures are still under discussion.
+
+```mermaid
+flowchart TD
+    accTitle: Choosing a public creation pattern
+    accDescr: Use public constructors for independent values. Create managed objects through the factory of the appropriate owner.
+    Q{"Standalone math value?"}
+    Q -->|Yes| V["Public constructor<br/>new Vector3()"]
+    Q -->|No| K{"What is being created?"}
+    K -->|Engine| A["createEngine(canvas)"]
+    K -->|Scene or shared resource| B["Engine factory<br/>engine.createGeometry()"]
+    K -->|Scene member| C["Scene factory<br/>scene.createMesh()"]
+```
 
 | What callers need | Creation pattern | Examples |
 | --- | --- | --- |
