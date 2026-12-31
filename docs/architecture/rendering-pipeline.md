@@ -31,6 +31,15 @@ sequenceDiagram
 
 Returning from the render call means the CPU has submitted commands. The GPU may still be executing them.
 
+The internal graphics device can submit one indexed triangle draw from a program
+and vertex input it owns. The caller configures frame state before submission.
+The draw binds the program and vertex array, submits the entire index buffer, and
+leaves those bindings in place. Subsequent draws reuse the same GPU resources.
+If an enabled `Float32` vertex array occupies a location where the shader expects
+an integer attribute, the device throws before changing the bindings or submitting
+the draw. Integer attributes at locations with disabled arrays can use generic
+integer values configured by the caller.
+
 ## What survives the frame?
 
 | Lifetime | Data | Reason |
