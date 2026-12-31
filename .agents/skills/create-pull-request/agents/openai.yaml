@@ -1,0 +1,4 @@
+interface:
+  display_name: "Create Pull Request"
+  short_description: "Prepare or open a GitHub pull request"
+  default_prompt: "Use $create-pull-request to open a pull request for the current branch after checking its scope."
