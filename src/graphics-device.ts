@@ -1,9 +1,30 @@
 const activeCanvases = new WeakSet<HTMLCanvasElement>();
 
+export interface VertexAttribute {
+  readonly location: number;
+  readonly size: 1 | 2 | 3 | 4;
+  /** Byte stride, or 0 for tightly packed values. */
+  readonly stride?: number;
+  /** Byte offset within the Float32Array. */
+  readonly offset?: number;
+}
+
+export interface VertexInput {
+  readonly indexCount: number;
+  readonly indexType: number;
+}
+
+interface OwnedVertexInput extends VertexInput {
+  readonly vao: WebGLVertexArrayObject;
+  readonly vertexBuffer: WebGLBuffer;
+  readonly indexBuffer: WebGLBuffer;
+}
+
 export class GraphicsDevice {
   #canvas: HTMLCanvasElement | undefined;
   #context: WebGL2RenderingContext | undefined;
   #programs: Set<WebGLProgram> | undefined;
+  #vertexInputs: Set<OwnedVertexInput> | undefined;
 
   static create(canvas: HTMLCanvasElement): GraphicsDevice | undefined {
     if (activeCanvases.has(canvas)) {
@@ -103,6 +124,132 @@ export class GraphicsDevice {
     }
   }
 
+  // The device owns the VAO and both buffers. Borrowers may repeatedly bind
+  // the returned input without re-uploading its data. CPU arrays remain with
+  // the caller, which must retain or recreate them for future recovery.
+  createVertexInput(
+    vertices: Float32Array,
+    indices: Uint8Array | Uint16Array | Uint32Array,
+    attributes: readonly VertexAttribute[],
+  ): VertexInput {
+    const gl = this.#context;
+    if (!gl || gl.isContextLost()) {
+      throw new Error("The WebGL 2 device is unavailable.");
+    }
+
+    const maxAttributes = gl.getParameter(gl.MAX_VERTEX_ATTRIBS) as number;
+    validateAttributes(attributes, maxAttributes, vertices.byteLength);
+    if (attributes.length === 0 || indices.length === 0) {
+      throw new Error("Vertex input requires attributes and indices.");
+    }
+    checkVertexInputError(gl, "before setup");
+
+    // Element-array binding is part of the VAO. Preserve the caller's
+    // bindings, including the default VAO, even if setup fails.
+    const previousVao = gl.getParameter(
+      gl.VERTEX_ARRAY_BINDING,
+    ) as WebGLVertexArrayObject | null;
+    const previousBuffer = gl.getParameter(
+      gl.ARRAY_BUFFER_BINDING,
+    ) as WebGLBuffer | null;
+
+    let vao: WebGLVertexArrayObject | null = null;
+    let vertexBuffer: WebGLBuffer | null = null;
+    let indexBuffer: WebGLBuffer | null = null;
+    let completed = false;
+    try {
+      vao = gl.createVertexArray();
+      if (!vao) {
+        throw new Error("WebGL 2 could not allocate a vertex array.");
+      }
+      vertexBuffer = gl.createBuffer();
+      if (!vertexBuffer) {
+        throw new Error("WebGL 2 could not allocate a vertex buffer.");
+      }
+      indexBuffer = gl.createBuffer();
+      if (!indexBuffer) {
+        throw new Error("WebGL 2 could not allocate an index buffer.");
+      }
+
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+      checkVertexInputError(gl, "vertex upload");
+
+      for (const attribute of attributes) {
+        gl.vertexAttribPointer(
+          attribute.location,
+          attribute.size,
+          gl.FLOAT,
+          false,
+          attribute.stride ?? 0,
+          attribute.offset ?? 0,
+        );
+        gl.enableVertexAttribArray(attribute.location);
+      }
+      checkVertexInputError(gl, "attribute setup");
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+      checkVertexInputError(gl, "index upload");
+      if (gl.isContextLost()) {
+        throw new Error("The WebGL 2 device is unavailable.");
+      }
+
+      const indexType =
+        indices.BYTES_PER_ELEMENT === 1
+          ? gl.UNSIGNED_BYTE
+          : indices.BYTES_PER_ELEMENT === 2
+            ? gl.UNSIGNED_SHORT
+            : gl.UNSIGNED_INT;
+      const input: OwnedVertexInput = {
+        vao,
+        vertexBuffer,
+        indexBuffer,
+        indexCount: indices.length,
+        indexType,
+      };
+      (this.#vertexInputs ??= new Set()).add(input);
+      completed = true;
+      return input;
+    } finally {
+      if (!gl.isContextLost()) {
+        gl.bindVertexArray(previousVao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, previousBuffer);
+        if (!completed) {
+          if (vao) gl.deleteVertexArray(vao);
+          if (indexBuffer) gl.deleteBuffer(indexBuffer);
+          if (vertexBuffer) gl.deleteBuffer(vertexBuffer);
+        }
+      }
+    }
+  }
+
+  bindVertexInput(input: VertexInput | null): void {
+    const gl = this.#context;
+    if (!gl || gl.isContextLost()) {
+      throw new Error("The WebGL 2 device is unavailable.");
+    }
+    const owned = input as OwnedVertexInput | null;
+    if (owned && !this.#vertexInputs?.has(owned)) {
+      throw new Error("The vertex input does not belong to this device.");
+    }
+    gl.bindVertexArray(owned?.vao ?? null);
+  }
+
+  deleteVertexInput(input: VertexInput): void {
+    const owned = input as OwnedVertexInput;
+    if (!this.#vertexInputs?.delete(owned)) {
+      return;
+    }
+    const gl = this.#context;
+    if (gl && !gl.isContextLost()) {
+      if (gl.getParameter(gl.VERTEX_ARRAY_BINDING) === owned.vao) {
+        gl.bindVertexArray(null);
+      }
+      releaseVertexInput(gl, owned);
+    }
+  }
+
   dispose(): void {
     const canvas = this.#canvas;
     if (!canvas) {
@@ -121,6 +268,14 @@ export class GraphicsDevice {
         gl.deleteProgram(program);
       }
     }
+    if (gl && !gl.isContextLost() && this.#vertexInputs) {
+      const current = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
+      for (const input of this.#vertexInputs) {
+        if (input.vao === current) gl.bindVertexArray(null);
+        releaseVertexInput(gl, input);
+      }
+    }
+    this.#vertexInputs = undefined;
     this.#programs = undefined;
     this.#context = undefined;
     canvas.removeEventListener("webglcontextlost", this.#handleContextLoss);
@@ -162,4 +317,66 @@ function compileShader(
       gl.deleteShader(shader);
     }
   }
+}
+
+function validateAttributes(
+  attributes: readonly VertexAttribute[],
+  maxAttributes: number,
+  byteLength: number,
+): void {
+  for (let i = 0; i < attributes.length; i++) {
+    const attribute = attributes[i]!;
+    const { location, size, stride = 0, offset = 0 } = attribute;
+    if (
+      !Number.isInteger(location) ||
+      location < 0 ||
+      location >= maxAttributes ||
+      hasDuplicateLocation(attributes, i, location) ||
+      !Number.isInteger(size) ||
+      size < 1 ||
+      size > 4 ||
+      !Number.isInteger(stride) ||
+      stride < 0 ||
+      stride > 255 ||
+      stride % 4 !== 0 ||
+      !Number.isInteger(offset) ||
+      offset < 0 ||
+      offset % 4 !== 0 ||
+      offset + size * 4 > byteLength
+    ) {
+      throw new Error("Invalid vertex attribute layout.");
+    }
+  }
+}
+
+function hasDuplicateLocation(
+  attributes: readonly VertexAttribute[],
+  end: number,
+  location: number,
+): boolean {
+  for (let i = 0; i < end; i++) {
+    if (attributes[i]?.location === location) return true;
+  }
+  return false;
+}
+
+function checkVertexInputError(
+  gl: WebGL2RenderingContext,
+  stage: string,
+): void {
+  const error = gl.getError();
+  if (error !== gl.NO_ERROR) {
+    throw new Error(
+      `WebGL 2 vertex input ${stage} failed (0x${error.toString(16)}).`,
+    );
+  }
+}
+
+function releaseVertexInput(
+  gl: WebGL2RenderingContext,
+  input: OwnedVertexInput,
+): void {
+  gl.deleteVertexArray(input.vao);
+  gl.deleteBuffer(input.indexBuffer);
+  gl.deleteBuffer(input.vertexBuffer);
 }

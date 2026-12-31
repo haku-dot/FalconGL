@@ -29,6 +29,23 @@ Context loss invalidates those handles and ends the current session without
 issuing stale deletions against a restored context. Shader source is not retained
 by the device yet; program recovery is planned for Phase 4.
 
+### Vertex inputs
+
+The internal graphics device allocates one VAO, a vertex buffer and an index
+buffer for each vertex input. Attributes currently describe floats, with
+locations, component counts and optional byte strides and offsets. The caller
+supplies valid vertex/index ranges; index arrays use 8-, 16- or 32-bit unsigned
+elements. A successful setup preserves previously bound VAO and array buffer
+state. The reusable input can be bound repeatedly without uploading the data
+again.
+
+CPU data is borrowed only while uploading; the device does not keep another
+copy. The caller or future geometry owner must retain or recreate the source
+arrays and layout for recovery. Explicit release, partial setup failure and
+session disposal release each owned GPU handle once. Context loss invalidates
+these handles and discards ownership; rebuilding resources remains Phase 4
+work.
+
 ## Shared geometry
 
 Two meshes can draw the same geometry. In this example, solid arrows show management responsibilities and dotted arrows show borrowed references.
