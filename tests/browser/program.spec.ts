@@ -10,7 +10,7 @@ const test = base.extend<{ deviceUrl: string }>({
       logLevel: "silent",
       build: {
         write: false,
-        lib: { entry: "src/graphics-device.ts", formats: ["es"] },
+        lib: { entry: "src/graphics/GraphicsDevice.ts", formats: ["es"] },
       },
     });
     const output = Array.isArray(result) ? result[0] : result;
@@ -49,7 +49,7 @@ test("reuses linked programs and releases owned handles once", async ({
     async ({ url, vertex, fragment }) => {
       const { GraphicsDevice } = (await import(
         url
-      )) as typeof import("../../src/graphics-device");
+      )) as typeof import("../../src/graphics/GraphicsDevice");
       const canvas = document.createElement("canvas");
       const gl = canvas.getContext("webgl2");
       const device = GraphicsDevice.create(canvas);
@@ -113,7 +113,7 @@ test("compilation, linking and allocation errors release partial handles", async
     async ({ url, vertex, fragment }) => {
       const { GraphicsDevice } = (await import(
         url
-      )) as typeof import("../../src/graphics-device");
+      )) as typeof import("../../src/graphics/GraphicsDevice");
       const canvas = document.createElement("canvas");
       const gl = canvas.getContext("webgl2");
       const device = GraphicsDevice.create(canvas);
@@ -226,7 +226,7 @@ test("context loss discards old program ownership without deleting restored hand
     async ({ url, vertex, fragment }) => {
       const { GraphicsDevice } = (await import(
         url
-      )) as typeof import("../../src/graphics-device");
+      )) as typeof import("../../src/graphics/GraphicsDevice");
       const canvas = document.createElement("canvas");
       const gl = canvas.getContext("webgl2");
       const device = GraphicsDevice.create(canvas);
