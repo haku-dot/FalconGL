@@ -12,6 +12,7 @@
 
 ## Review checklist
 
-- [ ] I kept this PR focused on one change.
+- [ ] I kept this PR focused on one objective.
+- [ ] I checked that each commit completes one logical change and leaves the build and tests working.
 - [ ] I reviewed compatibility, allocations and resource lifetimes where applicable.
 - [ ] I updated tests and documentation where needed.
