@@ -1,0 +1,4 @@
+interface:
+  display_name: "Create Branch"
+  short_description: "Start a Git branch for a task or issue"
+  default_prompt: "Use $create-branch to create a working branch for the current task."
