@@ -90,6 +90,12 @@ them to a caller-owned `Float32Array` or `Float64Array` with room for 16
 elements. A `Float32Array` can be passed to WebGL's `uniformMatrix4fv` with
 `transpose` set to `false`.
 
+`Matrix4.IDENTITY` and `Matrix4.ZERO` are shared, read-only matrices. All 16
+elements of `Matrix4.ZERO` are zero. Use either constant as a multiplication
+operand and pass a mutable `Matrix4` as the output when calling methods on a
+constant that write a matrix. Attempts to write to a constant throw
+`TypeError`.
+
 `multiply` and `invert` default to writing in place. Supply an output matrix
 to reuse other storage, including either multiplication operand. `invert`
 leaves the output untouched and returns `undefined` when the computed

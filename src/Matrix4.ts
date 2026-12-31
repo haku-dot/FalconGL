@@ -20,6 +20,29 @@ export class Matrix4 {
     0, 0, 0, 1,
   ];
 
+  static #identity: Matrix4 | undefined;
+  static #zero: Matrix4 | undefined;
+
+  /** Shared identity matrix. Pass a mutable Matrix4 for any matrix output. */
+  static get IDENTITY(): Matrix4 {
+    return (Matrix4.#identity ??= Matrix4.#createConstant(false));
+  }
+
+  /** Shared zero matrix. All 16 elements are zero. */
+  static get ZERO(): Matrix4 {
+    return (Matrix4.#zero ??= Matrix4.#createConstant(true));
+  }
+
+  static #createConstant(zero: boolean): Matrix4 {
+    const matrix = new Matrix4();
+    if (zero) {
+      matrix.#elements.fill(0);
+    }
+    Object.freeze(matrix.#elements);
+    Object.freeze(matrix);
+    return matrix;
+  }
+
   /** Creates an identity matrix. */
   constructor() {}
 

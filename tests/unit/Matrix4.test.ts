@@ -32,6 +32,39 @@ test("starts at identity, resets in place and copies column-major values", () =>
   expect(elements(matrix)).toEqual(identity);
 });
 
+test("exposes shared identity and zero matrices as reusable operands", () => {
+  const { IDENTITY, ZERO } = Matrix4;
+  expect(Matrix4.IDENTITY).toBe(IDENTITY);
+  expect(Matrix4.ZERO).toBe(ZERO);
+  expect(elements(IDENTITY)).toEqual(elements(new Matrix4()));
+  expect(elements(ZERO)).toEqual(new Float64Array(16));
+
+  const matrix = new Matrix4().setTranslation(2, 3, 4);
+  const out = new Matrix4();
+  matrix.multiply(IDENTITY, out);
+  expect(elements(out)).toEqual(elements(matrix));
+  IDENTITY.multiply(matrix, out);
+  expect(elements(out)).toEqual(elements(matrix));
+  matrix.multiply(ZERO, out);
+  expect(elements(out)).toEqual(elements(ZERO));
+  ZERO.multiply(matrix, out);
+  expect(elements(out)).toEqual(elements(ZERO));
+});
+
+test("protects the shared matrices from writes", () => {
+  const { IDENTITY, ZERO } = Matrix4;
+  const matrix = new Matrix4().setTranslation(2, 3, 4);
+
+  expect(Reflect.set(Matrix4, "IDENTITY", matrix)).toBe(false);
+  expect(Reflect.set(Matrix4, "ZERO", matrix)).toBe(false);
+  expect(() => IDENTITY.setTranslation(1, 2, 3)).toThrow(TypeError);
+  expect(() => ZERO.setIdentity()).toThrow(TypeError);
+  expect(() => matrix.multiply(IDENTITY, ZERO)).toThrow(TypeError);
+  expect(() => matrix.invert(IDENTITY)).toThrow(TypeError);
+  expect(elements(IDENTITY)).toEqual(elements(new Matrix4()));
+  expect(elements(ZERO)).toEqual(new Float64Array(16));
+});
+
 test("translates and scales known points using caller-owned output", () => {
   const point = new Vector3(1, 2, 3);
   const out = new Vector3();
