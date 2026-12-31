@@ -151,6 +151,13 @@ quaternion on each use.
 Normalization and multiplication leave their operands unchanged. Matrix
 conversion returns the supplied matrix, allowing callers to reuse its storage.
 
+Use `MutableQuaternion` to reuse quaternion storage. Pass it to
+`Quaternion.fromAxisAngleInto(axis, angle, out)`, `q.normalizeInto(out)` or
+`q.multiplyInto(other, out)`. Each operation returns the supplied output.
+The output may also be an operand. Degenerate inputs to axis-angle conversion
+or normalization overwrite the output with identity. A mutable quaternion
+supports the same calculations and can write its rotation to a matrix.
+
 ## Defaults and integration
 
 - Choose predictable names, minimal setup and low-cost defaults.

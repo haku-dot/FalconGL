@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import {
   Matrix4,
+  MutableQuaternion,
   Quaternion,
   Vector3,
   type Vector3Like,
@@ -156,4 +157,36 @@ test("composes in Matrix4 order without changing either operand", () => {
 
   const nonUnit = new Quaternion(0, 0, 0, 2);
   expect(nonUnit.multiply(nonUnit)).toEqual(new Quaternion(0, 0, 0, 4));
+});
+
+test("reuses quaternion outputs across rotation operations", () => {
+  const angle = 0.8;
+  const axis = Vector3.UNIT_Y;
+  const rotation = Quaternion.fromAxisAngle(axis, angle);
+  const out = new MutableQuaternion();
+
+  expect(Quaternion.fromAxisAngleInto(axis, angle, out)).toBe(out);
+  expect(out).toMatchObject(rotation);
+
+  const left = new Quaternion(1, 2, 3, 4);
+  expect(left.multiplyInto(out, out)).toBe(out);
+  expect(out).toMatchObject(left.multiply(rotation));
+
+  const normalized = out.normalize();
+  expect(out.normalizeInto(out)).toBe(out);
+  expect(out).toMatchObject(normalized);
+  expectRotation(
+    out.toMatrix4(new Matrix4()),
+    normalized.toMatrix4(new Matrix4()),
+  );
+});
+
+test("writes identity over a previously populated quaternion output", () => {
+  const out = new MutableQuaternion(1, 2, 3, 4);
+  expect(Quaternion.fromAxisAngleInto(Vector3.ZERO, 1, out)).toBe(out);
+  expect(out).toMatchObject(Quaternion.IDENTITY);
+  expect(
+    new Quaternion(0, 0, Infinity, 1).normalizeInto(out.set(1, 2, 3, 4)),
+  ).toBe(out);
+  expect(out).toMatchObject(Quaternion.IDENTITY);
 });
