@@ -131,29 +131,25 @@ non-finite `w` returns `undefined` and preserves the output.
 
 #### Quaternion rotations
 
-`Quaternion` has four writable components in `(x, y, z, w)` order, with `w`
-as the scalar part. `new Quaternion()` and `setIdentity()` produce the
-identity rotation `(0, 0, 0, 1)`. `set(x, y, z, w)` replaces the components.
+`Quaternion` is an immutable value with read-only components in `(x, y, z, w)`
+order, with `w` as the scalar part. `new Quaternion(x, y, z, w)` accepts raw
+components. `new Quaternion()` produces the identity rotation `(0, 0, 0, 1)`.
+Use `Quaternion.IDENTITY` to share the identity value without allocating a
+quaternion on each use.
 
-`Quaternion.IDENTITY` is a shared, read-only identity quaternion. Use it as
-a multiplication operand or write its rotation to a caller-owned matrix.
-When calling `normalize` or `multiply` on the constant, supply a writable
-quaternion as the output. Attempts to write to the constant throw `TypeError`.
-
-- `setFromAxisAngle(axis, angle)` accepts a `Vector3Like` axis of any length.
-  Angles use radians and follow the right-hand rule. A zero axis, non-finite
-  axis component or non-finite angle produces the identity rotation.
-- `normalize(out)` writes a unit quaternion. All-zero or non-finite components
-  produce the identity rotation. The output defaults to the receiver.
-- `a.multiply(b, out)` computes the Hamilton product `A × B`, so `B` acts
-  first, as with `Matrix4`. It does not normalize the product. The output
-  defaults to the receiver and may be either operand.
+- `Quaternion.fromAxisAngle(axis, angle)` accepts a `Vector3Like` axis of any
+  length. Angles use radians and follow the right-hand rule. A zero axis,
+  non-finite axis component or non-finite angle returns `Quaternion.IDENTITY`.
+- `normalize()` returns a unit quaternion. All-zero or non-finite components
+  return `Quaternion.IDENTITY`.
+- `a.multiply(b)` returns the Hamilton product `A × B`, so `B` acts first, as
+  with `Matrix4`. The product is not normalized automatically.
 - `toMatrix4(out)` overwrites a caller-owned `Matrix4` with the corresponding
   rotation. It accepts finite non-unit values, and `q` and `-q` yield the
   same rotation. All-zero or non-finite components write the identity matrix.
 
-These methods return their output. Supplying existing outputs lets callers
-reuse storage when composing rotations and updating matrices.
+Normalization and multiplication leave their operands unchanged. Matrix
+conversion returns the supplied matrix, allowing callers to reuse its storage.
 
 ## Defaults and integration
 

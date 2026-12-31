@@ -1,67 +1,31 @@
 import { type Matrix4 } from "./Matrix4";
 import { type Vector3Like } from "./Vector3";
 
-/** A mutable quaternion in (x, y, z, w) order, with w as the scalar part. */
+/** An immutable quaternion in (x, y, z, w) order, with w as the scalar part. */
 export class Quaternion {
   static #identity: Quaternion | undefined;
 
   /** Shared read-only identity rotation (0, 0, 0, 1). */
   static get IDENTITY(): Quaternion {
-    if (Quaternion.#identity === undefined) {
-      const identity = new Quaternion();
-      Object.freeze(identity);
-      Quaternion.#identity = identity;
-    }
-    return Quaternion.#identity;
+    return (Quaternion.#identity ??= new Quaternion());
   }
 
   /** Creates a quaternion. With no arguments it represents the identity rotation. */
   constructor(
-    public x: number = 0,
-    public y: number = 0,
-    public z: number = 0,
-    public w: number = 1,
-  ) {}
-
-  /** Replaces the components and returns this quaternion. */
-  set(x: number, y: number, z: number, w: number): Quaternion {
-    this.x = x;
-    this.y = y;
-    this.z = z;
-    this.w = w;
-    return this;
-  }
-
-  /** Replaces this quaternion with the identity rotation. */
-  setIdentity(): Quaternion {
-    return this.set(0, 0, 0, 1);
+    public readonly x: number = 0,
+    public readonly y: number = 0,
+    public readonly z: number = 0,
+    public readonly w: number = 1,
+  ) {
+    Object.freeze(this);
   }
 
   /**
-   * Writes a unit quaternion to the output, which defaults to this quaternion.
-   * All-zero or non-finite components produce the identity rotation.
-   */
-  normalize(out: Quaternion = this): Quaternion {
-    const maxComponent = this.#maxMagnitude();
-    if (maxComponent === 0 || !Number.isFinite(maxComponent)) {
-      return out.setIdentity();
-    }
-
-    // Rescale before squaring to handle very large and subnormal components.
-    const x = this.x / maxComponent;
-    const y = this.y / maxComponent;
-    const z = this.z / maxComponent;
-    const w = this.w / maxComponent;
-    const length = Math.sqrt(x * x + y * y + z * z + w * w);
-    return out.set(x / length, y / length, z / length, w / length);
-  }
-
-  /**
-   * Sets a right-handed rotation about an axis, with the angle in radians.
+   * Creates a right-handed rotation about an axis, with the angle in radians.
    * The axis may have any length. A zero axis, non-finite axis component or
    * non-finite angle produces the identity rotation.
    */
-  setFromAxisAngle(axis: Vector3Like, angle: number): Quaternion {
+  static fromAxisAngle(axis: Vector3Like, angle: number): Quaternion {
     const { x, y, z } = axis;
     const maxComponent = Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
     if (
@@ -69,7 +33,7 @@ export class Quaternion {
       !Number.isFinite(maxComponent) ||
       !Number.isFinite(angle)
     ) {
-      return this.setIdentity();
+      return Quaternion.IDENTITY;
     }
 
     const scaledX = x / maxComponent;
@@ -80,7 +44,7 @@ export class Quaternion {
     );
     const halfAngle = angle * 0.5;
     const scale = Math.sin(halfAngle) / length;
-    return this.set(
+    return new Quaternion(
       scaledX * scale,
       scaledY * scale,
       scaledZ * scale,
@@ -89,14 +53,32 @@ export class Quaternion {
   }
 
   /**
-   * Writes the Hamilton product this × other, so the other rotation acts first.
-   * The output defaults to this quaternion and may be either operand.
+   * Returns a unit quaternion with the same rotation.
+   * All-zero or non-finite components return Quaternion.IDENTITY.
+   */
+  normalize(): Quaternion {
+    const maxComponent = this.#maxMagnitude();
+    if (maxComponent === 0 || !Number.isFinite(maxComponent)) {
+      return Quaternion.IDENTITY;
+    }
+
+    // Rescale before squaring to handle very large and subnormal components.
+    const x = this.x / maxComponent;
+    const y = this.y / maxComponent;
+    const z = this.z / maxComponent;
+    const w = this.w / maxComponent;
+    const length = Math.sqrt(x * x + y * y + z * z + w * w);
+    return new Quaternion(x / length, y / length, z / length, w / length);
+  }
+
+  /**
+   * Returns the Hamilton product this × other, so the other rotation acts first.
    * The product is not normalized automatically.
    */
-  multiply(other: Quaternion, out: Quaternion = this): Quaternion {
+  multiply(other: Quaternion): Quaternion {
     const { x, y, z, w } = this;
     const { x: ox, y: oy, z: oz, w: ow } = other;
-    return out.set(
+    return new Quaternion(
       w * ox + x * ow + y * oz - z * oy,
       w * oy - x * oz + y * ow + z * ox,
       w * oz + x * oy - y * ox + z * ow,
