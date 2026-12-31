@@ -3,6 +3,18 @@ import { type Vector3Like } from "./Vector3";
 
 /** A mutable quaternion in (x, y, z, w) order, with w as the scalar part. */
 export class Quaternion {
+  static #identity: Quaternion | undefined;
+
+  /** Shared read-only identity rotation (0, 0, 0, 1). */
+  static get IDENTITY(): Quaternion {
+    if (Quaternion.#identity === undefined) {
+      const identity = new Quaternion();
+      Object.freeze(identity);
+      Quaternion.#identity = identity;
+    }
+    return Quaternion.#identity;
+  }
+
   /** Creates a quaternion. With no arguments it represents the identity rotation. */
   constructor(
     public x: number = 0,

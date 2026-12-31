@@ -37,6 +37,27 @@ test("starts at identity, sets components and resets in place", () => {
   expect(quaternion).toEqual(new Quaternion());
 });
 
+test("shares and protects the identity quaternion while supporting reusable outputs", () => {
+  const { IDENTITY } = Quaternion;
+  const rotation = new Quaternion().setFromAxisAngle(Vector3.UNIT_Y, 0.8);
+  const out = new Quaternion();
+
+  expect(Quaternion.IDENTITY).toBe(IDENTITY);
+  expect(IDENTITY).toEqual(new Quaternion());
+  expect(Reflect.set(Quaternion, "IDENTITY", rotation)).toBe(false);
+  expect(Reflect.set(IDENTITY, "w", 0)).toBe(false);
+  expect(() => IDENTITY.set(1, 2, 3, 4)).toThrow(TypeError);
+  expect(() => rotation.multiply(IDENTITY, IDENTITY)).toThrow(TypeError);
+
+  expect(IDENTITY.multiply(rotation, out)).toBe(out);
+  expect(out).toEqual(rotation);
+  expect(rotation.multiply(IDENTITY, out)).toBe(out);
+  expect(out).toEqual(rotation);
+  expect(IDENTITY.normalize(out)).toBe(out);
+  expect(out).toEqual(IDENTITY);
+  expectRotation(IDENTITY.toMatrix4(new Matrix4()), Matrix4.IDENTITY);
+});
+
 test("normalizes in place or into a separate output across finite magnitudes", () => {
   for (const magnitude of [1, Number.MIN_VALUE, Number.MAX_VALUE]) {
     const quaternion = new Quaternion(

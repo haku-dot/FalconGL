@@ -135,6 +135,11 @@ non-finite `w` returns `undefined` and preserves the output.
 as the scalar part. `new Quaternion()` and `setIdentity()` produce the
 identity rotation `(0, 0, 0, 1)`. `set(x, y, z, w)` replaces the components.
 
+`Quaternion.IDENTITY` is a shared, read-only identity quaternion. Use it as
+a multiplication operand or write its rotation to a caller-owned matrix.
+When calling `normalize` or `multiply` on the constant, supply a writable
+quaternion as the output. Attempts to write to the constant throw `TypeError`.
+
 - `setFromAxisAngle(axis, angle)` accepts a `Vector3Like` axis of any length.
   Angles use radians and follow the right-hand rule. A zero axis, non-finite
   axis component or non-finite angle produces the identity rotation.
