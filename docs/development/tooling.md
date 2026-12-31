@@ -26,10 +26,10 @@ pnpm check
 | `pnpm format` | Prettier formatting check without rewriting files |
 | `pnpm test` | Vitest import test in Node.js |
 | `pnpm build` | ES module and type declarations in `dist/` |
-| `pnpm test:browser` | Playwright import test for the built module |
+| `pnpm test:browser` | Playwright tests for the built module and WebGL 2 engine |
 
 **Run `pnpm build` before `pnpm test:browser`** when running these steps separately.
 
 ## Current coverage
 
-The entry point is intentionally empty until the first public API is approved. The smoke tests cover module loading only. The package is private to prevent accidental publication.
+Node.js tests cover importing the public entry point without a DOM. Browser tests cover module loading, pixel clearing, unavailable WebGL 2, repeated disposal and context loss when the browser supports `WEBGL_lose_context`. The package is private to prevent accidental publication.

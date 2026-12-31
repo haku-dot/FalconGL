@@ -51,6 +51,22 @@ Expose the factory and a public TypeScript interface for the returned object. Ke
 
 An engine factory method can delegate resource creation to the resource manager. Keep the renderer, graphics device and memory tracker internal. Callers should never need to construct them or inspect their runtime class.
 
+### Engine lifetime
+
+```ts
+import { createEngine } from "falcongl";
+
+const engine = createEngine(canvas);
+// When the canvas session ends:
+engine.dispose();
+```
+
+Pass a dedicated `HTMLCanvasElement`. Creation acquires WebGL 2 and clears the color buffer to transparent black. Keep one live engine per canvas. The factory throws if WebGL 2 is unavailable or lost, or if the canvas already has a live engine.
+
+Call `dispose()` when the session ends. Repeated calls are safe. Disposal releases FalconGL's canvas registration and event listener. The browser continues to own the WebGL context.
+
+Context loss ends the session automatically. The engine does not request restoration. If the context becomes available again, create a new engine to start a new session. Importing the library itself does not require a DOM.
+
 ### Standalone math values
 
 Use public constructors for independent values such as `Vector2`, `Vector3`, `Matrix3`, `Matrix4` and `Quaternion`. These values need no engine, scene registration or GPU cleanup. Once published, their constructors and runtime class identity become part of the compatibility contract.
