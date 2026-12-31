@@ -1,5 +1,6 @@
 import { test as base, expect } from "@playwright/test";
 import { build } from "vite";
+import type { VertexAttribute } from "../../src/graphics-device";
 
 const test = base.extend<{ deviceUrl: string }>({
   deviceUrl: async ({ page }, use) => {
@@ -269,11 +270,11 @@ test("uploads interleaved attributes and indices once and reuses the VAO", async
   });
 });
 
-test("invalid layouts and partial allocations or uploads release all owned resources", async ({
+test("rejects invalid attribute layouts before allocating a VAO", async ({
   page,
   deviceUrl,
 }) => {
-  const result = await page.evaluate(async (url) => {
+  const { errors, allocations } = await page.evaluate(async (url) => {
     const { GraphicsDevice } = (await import(
       url
     )) as typeof import("../../src/graphics-device");
@@ -281,144 +282,232 @@ test("invalid layouts and partial allocations or uploads release all owned resou
     const gl = canvas.getContext("webgl2");
     const device = GraphicsDevice.create(canvas);
     if (!gl || !device) throw new Error("WebGL 2 unavailable.");
-    const oldVao = gl.createVertexArray();
-    const oldArray = gl.createBuffer();
-    const oldIndex = gl.createBuffer();
-    gl.bindVertexArray(oldVao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, oldArray);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, oldIndex);
-    const vertices = new Float32Array([0, 1, 2, 3, 4, 5]);
-    const indices = new Uint16Array([0, 1]);
-    const validLayout = [{ location: 0, size: 3 as const }];
-    let failAt = "";
-    let createdBuffers: WebGLBuffer[] = [];
-    let createdArrays: WebGLVertexArrayObject[] = [];
-    let deletedBuffers: WebGLBuffer[] = [];
-    let deletedArrays: WebGLVertexArrayObject[] = [];
-    const createBuffer = gl.createBuffer.bind(gl);
-    const createVao = gl.createVertexArray.bind(gl);
-    gl.createBuffer = () => {
-      if (
-        failAt === "vertex" ||
-        (failAt === "index" && createdBuffers.length === 1)
-      )
-        return null;
-      const buffer = createBuffer();
-      if (buffer) createdBuffers.push(buffer);
-      return buffer;
-    };
+
+    let allocations = 0;
+    const createVertexArray = gl.createVertexArray.bind(gl);
     gl.createVertexArray = () => {
-      if (failAt === "vao") return null;
-      const vao = createVao();
-      if (vao) createdArrays.push(vao);
-      return vao;
-    };
-    const deleteBuffer = gl.deleteBuffer.bind(gl);
-    const deleteVao = gl.deleteVertexArray.bind(gl);
-    gl.deleteBuffer = (buffer) => {
-      if (buffer) deletedBuffers.push(buffer);
-      deleteBuffer(buffer);
-    };
-    gl.deleteVertexArray = (vao) => {
-      if (vao) deletedArrays.push(vao);
-      deleteVao(vao);
-    };
-    const bufferData = gl.bufferData.bind(gl);
-    gl.bufferData = ((...args: unknown[]) => {
-      if (
-        (failAt === "vertex upload" && args[0] === gl.ARRAY_BUFFER) ||
-        (failAt === "index upload" && args[0] === gl.ELEMENT_ARRAY_BUFFER)
-      ) {
-        // A real WebGL error, not an exception from the mocked API.
-        args[2] = 0;
-      }
-      Reflect.apply(bufferData, gl, args);
-    }) as typeof gl.bufferData;
-    const vertexAttribPointer = gl.vertexAttribPointer.bind(gl);
-    gl.vertexAttribPointer = (...args) => {
-      if (failAt === "attribute")
-        throw new Error("simulated attribute failure");
-      vertexAttribPointer(...args);
+      allocations++;
+      return createVertexArray();
     };
 
-    const attempt = (
-      stage: string,
-      layout: typeof validLayout = validLayout,
-    ) => {
-      createdBuffers = [];
-      createdArrays = [];
-      deletedBuffers = [];
-      deletedArrays = [];
-      failAt = stage;
-      let error = "";
-      try {
-        device.createVertexInput(vertices, indices, layout);
-      } catch (caught) {
-        error = String(caught);
-      }
+    const vertices = new Float32Array(6);
+    const indices = new Uint16Array([0, 1]);
+    const position = { location: 0, size: 3 as const };
+    const layouts = {
+      negativeLocation: [{ ...position, location: -1 }],
+      duplicateLocation: [position, position],
+      fractionalSize: [{ ...position, size: 1.5 as VertexAttribute["size"] }],
+      oversizedStride: [{ ...position, stride: 256 }],
+      misalignedStride: [{ ...position, stride: 6 }],
+      misalignedOffset: [{ ...position, offset: 2 }],
+      outOfBounds: [{ ...position, offset: 16 }],
+    };
+    const errors = Object.fromEntries(
+      Object.entries(layouts).map(([name, layout]) => {
+        try {
+          device.createVertexInput(vertices, indices, layout);
+          return [name, null];
+        } catch (error) {
+          return [name, String(error)];
+        }
+      }),
+    );
+    device.dispose();
+    return { errors, allocations };
+  }, deviceUrl);
+
+  expect(allocations).toBe(0);
+  expect(errors).toEqual({
+    negativeLocation: expect.stringContaining("integer location"),
+    duplicateLocation: expect.stringContaining(
+      "location 0 is declared more than once",
+    ),
+    fractionalSize: expect.stringContaining("integer component count"),
+    oversizedStride: expect.stringContaining("byte stride from 0 to 255"),
+    misalignedStride: expect.stringContaining("aligned to Float32"),
+    misalignedOffset: expect.stringContaining(
+      "nonnegative byte offset aligned to Float32",
+    ),
+    outOfBounds: expect.stringContaining(
+      "first value for vertex attribute at location 0 exceeds the vertex buffer",
+    ),
+  });
+});
+
+test("releases partial vertex inputs and restores bindings after setup failures", async ({
+  page,
+  deviceUrl,
+}) => {
+  const cases = [
+    { stage: "vao", error: "allocate a vertex array", buffers: 0, arrays: 0 },
+    {
+      stage: "vertex",
+      error: "allocate a vertex buffer",
+      buffers: 0,
+      arrays: 1,
+    },
+    {
+      stage: "index",
+      error: "allocate an index buffer",
+      buffers: 1,
+      arrays: 1,
+    },
+    {
+      stage: "vertex upload",
+      error: "vertex upload failed",
+      buffers: 2,
+      arrays: 1,
+    },
+    {
+      stage: "attribute",
+      error: "simulated attribute failure",
+      buffers: 2,
+      arrays: 1,
+    },
+    {
+      stage: "index upload",
+      error: "index upload failed",
+      buffers: 2,
+      arrays: 1,
+    },
+  ];
+  const result = await page.evaluate(
+    async ({ url, stages }) => {
+      const { GraphicsDevice } = (await import(
+        url
+      )) as typeof import("../../src/graphics-device");
+      const canvas = document.createElement("canvas");
+      const gl = canvas.getContext("webgl2");
+      const device = GraphicsDevice.create(canvas);
+      if (!gl || !device) throw new Error("WebGL 2 unavailable.");
+      const oldVao = gl.createVertexArray();
+      const oldArray = gl.createBuffer();
+      const oldIndex = gl.createBuffer();
+      gl.bindVertexArray(oldVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, oldArray);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, oldIndex);
+      const vertices = new Float32Array([0, 1, 2, 3, 4, 5]);
+      const indices = new Uint16Array([0, 1]);
+      const validLayout = [{ location: 0, size: 3 as const }];
+      let failAt = "";
+      let createdBuffers: WebGLBuffer[] = [];
+      let createdArrays: WebGLVertexArrayObject[] = [];
+      let deletedBuffers: WebGLBuffer[] = [];
+      let deletedArrays: WebGLVertexArrayObject[] = [];
+      const createBuffer = gl.createBuffer.bind(gl);
+      const createVao = gl.createVertexArray.bind(gl);
+      gl.createBuffer = () => {
+        if (
+          failAt === "vertex" ||
+          (failAt === "index" && createdBuffers.length === 1)
+        )
+          return null;
+        const buffer = createBuffer();
+        if (buffer) createdBuffers.push(buffer);
+        return buffer;
+      };
+      gl.createVertexArray = () => {
+        if (failAt === "vao") return null;
+        const vao = createVao();
+        if (vao) createdArrays.push(vao);
+        return vao;
+      };
+      const deleteBuffer = gl.deleteBuffer.bind(gl);
+      const deleteVao = gl.deleteVertexArray.bind(gl);
+      gl.deleteBuffer = (buffer) => {
+        if (buffer) deletedBuffers.push(buffer);
+        deleteBuffer(buffer);
+      };
+      gl.deleteVertexArray = (vao) => {
+        if (vao) deletedArrays.push(vao);
+        deleteVao(vao);
+      };
+      const bufferData = gl.bufferData.bind(gl);
+      const invalidBufferUsage = 0;
+      gl.bufferData = ((...args: unknown[]) => {
+        if (
+          (failAt === "vertex upload" && args[0] === gl.ARRAY_BUFFER) ||
+          (failAt === "index upload" && args[0] === gl.ELEMENT_ARRAY_BUFFER)
+        ) {
+          // A real WebGL error, not an exception from the mocked API.
+          args[2] = invalidBufferUsage;
+        }
+        Reflect.apply(bufferData, gl, args);
+      }) as typeof gl.bufferData;
+      const vertexAttribPointer = gl.vertexAttribPointer.bind(gl);
+      gl.vertexAttribPointer = (...args) => {
+        if (failAt === "attribute")
+          throw new Error("simulated attribute failure");
+        vertexAttribPointer(...args);
+      };
+
+      const attempts = Object.fromEntries(
+        stages.map((stage) => {
+          createdBuffers = [];
+          createdArrays = [];
+          deletedBuffers = [];
+          deletedArrays = [];
+          failAt = stage;
+          let error = "";
+          try {
+            device.createVertexInput(vertices, indices, validLayout);
+          } catch (caught) {
+            error = String(caught);
+          }
+          return [
+            stage,
+            {
+              error,
+              buffers: createdBuffers.length,
+              arrays: createdArrays.length,
+              deletedBuffers: deletedBuffers.length,
+              deletedArrays: deletedArrays.length,
+              noLiveBuffers: createdBuffers.every(
+                (buffer) => !gl.isBuffer(buffer),
+              ),
+              noLiveArrays: createdArrays.every(
+                (vao) => !gl.isVertexArray(vao),
+              ),
+              restored:
+                gl.getParameter(gl.VERTEX_ARRAY_BINDING) === oldVao &&
+                gl.getParameter(gl.ARRAY_BUFFER_BINDING) === oldArray &&
+                gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING) === oldIndex,
+              glError: gl.getError(),
+            },
+          ] as const;
+        }),
+      );
+      failAt = "";
+      const recovered = device.createVertexInput(
+        vertices,
+        indices,
+        validLayout,
+      );
+      device.bindVertexInput(recovered);
+      device.dispose();
       return {
-        error,
-        buffers: createdBuffers.length,
-        arrays: createdArrays.length,
-        deletedBuffers: deletedBuffers.length,
-        deletedArrays: deletedArrays.length,
-        noLiveBuffers: createdBuffers.every((buffer) => !gl.isBuffer(buffer)),
-        noLiveArrays: createdArrays.every((vao) => !gl.isVertexArray(vao)),
-        restored:
-          gl.getParameter(gl.VERTEX_ARRAY_BINDING) === oldVao &&
-          gl.getParameter(gl.ARRAY_BUFFER_BINDING) === oldArray &&
-          gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING) === oldIndex,
+        attempts,
+        recovered: recovered.indexCount === 2,
         glError: gl.getError(),
       };
-    };
-    const invalid = attempt("", [{ location: -1, size: 3 }]);
-    const duplicate = attempt("", [validLayout[0]!, validLayout[0]!]);
-    const vao = attempt("vao");
-    const vertex = attempt("vertex");
-    const index = attempt("index");
-    const vertexUpload = attempt("vertex upload");
-    const attribute = attempt("attribute");
-    const indexUpload = attempt("index upload");
-    failAt = "";
-    const recovered = device.createVertexInput(vertices, indices, validLayout);
-    device.bindVertexInput(recovered);
-    device.dispose();
-    return {
-      invalid,
-      duplicate,
-      vao,
-      vertex,
-      index,
-      vertexUpload,
-      attribute,
-      indexUpload,
-      recovered: recovered.indexCount === 2,
-      glError: gl.getError(),
-    };
-  }, deviceUrl);
-  const failed = (prefix: string, buffers: number, arrays: number) => ({
-    error: expect.stringContaining(prefix),
-    buffers,
-    arrays,
-    deletedBuffers: buffers,
-    deletedArrays: arrays,
-    noLiveBuffers: true,
-    noLiveArrays: true,
-    restored: true,
-    glError: 0,
-  });
-  expect(result).toEqual({
-    invalid: failed("Invalid vertex attribute layout", 0, 0),
-    duplicate: failed("Invalid vertex attribute layout", 0, 0),
-    vao: failed("allocate a vertex array", 0, 0),
-    vertex: failed("allocate a vertex buffer", 0, 1),
-    index: failed("allocate an index buffer", 1, 1),
-    vertexUpload: failed("vertex upload failed", 2, 1),
-    attribute: failed("simulated attribute failure", 2, 1),
-    indexUpload: failed("index upload failed", 2, 1),
-    recovered: true,
-    glError: 0,
-  });
+    },
+    { url: deviceUrl, stages: cases.map(({ stage }) => stage) },
+  );
+  for (const { stage, error, buffers, arrays } of cases) {
+    expect(result.attempts[stage], stage).toEqual({
+      error: expect.stringContaining(error),
+      buffers,
+      arrays,
+      deletedBuffers: buffers,
+      deletedArrays: arrays,
+      noLiveBuffers: true,
+      noLiveArrays: true,
+      restored: true,
+      glError: 0,
+    });
+  }
+  expect(result.recovered).toBe(true);
+  expect(result.glError).toBe(0);
 });
 
 test("context loss discards vertex input ownership without touching restored resources", async ({

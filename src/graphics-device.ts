@@ -1,4 +1,5 @@
 const activeCanvases = new WeakSet<HTMLCanvasElement>();
+const MAX_VERTEX_ATTRIB_STRIDE_BYTES = 255;
 
 export interface VertexAttribute {
   readonly location: number;
@@ -138,7 +139,11 @@ export class GraphicsDevice {
     }
 
     const maxAttributes = gl.getParameter(gl.MAX_VERTEX_ATTRIBS) as number;
-    validateAttributes(attributes, maxAttributes, vertices.byteLength);
+    validateVertexAttributeLayout(
+      attributes,
+      maxAttributes,
+      vertices.byteLength,
+    );
     if (attributes.length === 0 || indices.length === 0) {
       throw new Error("Vertex input requires attributes and indices.");
     }
@@ -156,7 +161,7 @@ export class GraphicsDevice {
     let vao: WebGLVertexArrayObject | null = null;
     let vertexBuffer: WebGLBuffer | null = null;
     let indexBuffer: WebGLBuffer | null = null;
-    let completed = false;
+    let registered = false;
     try {
       vao = gl.createVertexArray();
       if (!vao) {
@@ -172,33 +177,22 @@ export class GraphicsDevice {
       }
 
       gl.bindVertexArray(vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
-      gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
-      checkVertexInputError(gl, "vertex upload");
-
-      for (const attribute of attributes) {
-        gl.vertexAttribPointer(
-          attribute.location,
-          attribute.size,
-          gl.FLOAT,
-          false,
-          attribute.stride ?? 0,
-          attribute.offset ?? 0,
-        );
-        gl.enableVertexAttribArray(attribute.location);
-      }
-      checkVertexInputError(gl, "attribute setup");
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
-      checkVertexInputError(gl, "index upload");
+      configureVertexArray(
+        gl,
+        vertexBuffer,
+        indexBuffer,
+        vertices,
+        indices,
+        attributes,
+      );
       if (gl.isContextLost()) {
         throw new Error("The WebGL 2 device is unavailable.");
       }
 
       const indexType =
-        indices.BYTES_PER_ELEMENT === 1
+        indices.BYTES_PER_ELEMENT === Uint8Array.BYTES_PER_ELEMENT
           ? gl.UNSIGNED_BYTE
-          : indices.BYTES_PER_ELEMENT === 2
+          : indices.BYTES_PER_ELEMENT === Uint16Array.BYTES_PER_ELEMENT
             ? gl.UNSIGNED_SHORT
             : gl.UNSIGNED_INT;
       const input: OwnedVertexInput = {
@@ -209,13 +203,13 @@ export class GraphicsDevice {
         indexType,
       };
       (this.#vertexInputs ??= new Set()).add(input);
-      completed = true;
+      registered = true;
       return input;
     } finally {
       if (!gl.isContextLost()) {
         gl.bindVertexArray(previousVao);
         gl.bindBuffer(gl.ARRAY_BUFFER, previousBuffer);
-        if (!completed) {
+        if (!registered) {
           if (vao) gl.deleteVertexArray(vao);
           if (indexBuffer) gl.deleteBuffer(indexBuffer);
           if (vertexBuffer) gl.deleteBuffer(vertexBuffer);
@@ -319,32 +313,64 @@ function compileShader(
   }
 }
 
-function validateAttributes(
+function validateVertexAttributeLayout(
   attributes: readonly VertexAttribute[],
   maxAttributes: number,
-  byteLength: number,
+  vertexBufferByteLength: number,
 ): void {
+  const bytesPerComponent = Float32Array.BYTES_PER_ELEMENT;
   for (let i = 0; i < attributes.length; i++) {
     const attribute = attributes[i]!;
-    const { location, size, stride = 0, offset = 0 } = attribute;
+    const {
+      location,
+      size,
+      stride: byteStride = 0,
+      offset: byteOffset = 0,
+    } = attribute;
+
     if (
       !Number.isInteger(location) ||
       location < 0 ||
-      location >= maxAttributes ||
-      hasDuplicateLocation(attributes, i, location) ||
-      !Number.isInteger(size) ||
-      size < 1 ||
-      size > 4 ||
-      !Number.isInteger(stride) ||
-      stride < 0 ||
-      stride > 255 ||
-      stride % 4 !== 0 ||
-      !Number.isInteger(offset) ||
-      offset < 0 ||
-      offset % 4 !== 0 ||
-      offset + size * 4 > byteLength
+      location >= maxAttributes
     ) {
-      throw new Error("Invalid vertex attribute layout.");
+      throw new Error(
+        `Vertex attribute at index ${i} requires an integer location in [0, ${maxAttributes}).`,
+      );
+    }
+    if (hasDuplicateLocation(attributes, i, location)) {
+      throw new Error(
+        `Vertex attribute at location ${location} is declared more than once.`,
+      );
+    }
+    if (!Number.isInteger(size) || size < 1 || size > 4) {
+      throw new Error(
+        `Vertex attribute at location ${location} requires an integer component count from 1 to 4.`,
+      );
+    }
+    if (
+      !Number.isInteger(byteStride) ||
+      byteStride < 0 ||
+      byteStride > MAX_VERTEX_ATTRIB_STRIDE_BYTES ||
+      byteStride % bytesPerComponent !== 0
+    ) {
+      throw new Error(
+        `Vertex attribute at location ${location} requires a byte stride from 0 to ${MAX_VERTEX_ATTRIB_STRIDE_BYTES} aligned to Float32.`,
+      );
+    }
+    if (
+      !Number.isInteger(byteOffset) ||
+      byteOffset < 0 ||
+      byteOffset % bytesPerComponent !== 0
+    ) {
+      throw new Error(
+        `Vertex attribute at location ${location} requires a nonnegative byte offset aligned to Float32.`,
+      );
+    }
+    const firstValueEnd = byteOffset + size * bytesPerComponent;
+    if (firstValueEnd > vertexBufferByteLength) {
+      throw new Error(
+        `The first value for vertex attribute at location ${location} exceeds the vertex buffer.`,
+      );
     }
   }
 }
@@ -358,6 +384,29 @@ function hasDuplicateLocation(
     if (attributes[i]?.location === location) return true;
   }
   return false;
+}
+
+function configureVertexArray(
+  gl: WebGL2RenderingContext,
+  vertexBuffer: WebGLBuffer,
+  indexBuffer: WebGLBuffer,
+  vertices: Float32Array,
+  indices: Uint8Array | Uint16Array | Uint32Array,
+  attributes: readonly VertexAttribute[],
+): void {
+  gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+  checkVertexInputError(gl, "vertex upload");
+
+  for (const { location, size, stride = 0, offset = 0 } of attributes) {
+    gl.vertexAttribPointer(location, size, gl.FLOAT, false, stride, offset);
+    gl.enableVertexAttribArray(location);
+  }
+  checkVertexInputError(gl, "attribute setup");
+
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+  checkVertexInputError(gl, "index upload");
 }
 
 function checkVertexInputError(
