@@ -26,10 +26,10 @@ pnpm check
 | `pnpm format` | Prettier formatting check without rewriting files |
 | `pnpm test` | Vitest unit tests in Node.js |
 | `pnpm build` | ES module and type declarations in `dist/` |
-| `pnpm test:browser` | Playwright import test for the built module |
+| `pnpm test:browser` | Playwright tests for the built module and WebGL 2 engine |
 
 **Run `pnpm build` before `pnpm test:browser`** when running these steps separately.
 
 ## Current coverage
 
-The unit tests cover Vector3 operations and confirm that the entry point loads in Node.js. The browser smoke test checks that the built module loads. The package is private to prevent accidental publication.
+The unit tests cover Vector3 operations and confirm that the entry point loads in Node.js. Browser tests cover loading the built module, pixel clearing, unavailable WebGL 2, repeated disposal and context loss when the browser supports `WEBGL_lose_context`. The package is private to prevent accidental publication.
