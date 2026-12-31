@@ -1,0 +1,4 @@
+interface:
+  display_name: "Review FalconGL"
+  short_description: "Review FalconGL PRs and code changes"
+  default_prompt: "Use $review-falcongl to review this change against FalconGL's API, resource, and performance expectations."
