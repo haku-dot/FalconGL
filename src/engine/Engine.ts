@@ -1,4 +1,4 @@
-import { GraphicsDevice } from "./graphics-device";
+import { GraphicsDevice } from "../graphics/GraphicsDevice";
 
 /** A session bound to a WebGL 2 canvas. */
 export interface Engine {
