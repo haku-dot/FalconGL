@@ -40,3 +40,16 @@ Returning from the render call means the CPU has submitted commands. The GPU may
 | WebGL context | Device state cache | Skip redundant state changes. Invalidate on context loss. |
 
 A scene with no visible objects skips the draw loop. If transparency requires sorting later, the renderer can collect those draws in a reusable queue. The single-pass path does not require a queue for every object.
+
+## Local transform caching
+
+The internal `LocalTransform` stores mutable position, rotation and scale
+components. Reading its local matrix compares the ten components with the last
+computed values, so direct edits invalidate the cache. Unchanged reads reuse
+the same matrix without converting the quaternion again. Comparison uses
+`Object.is`, including for NaN and signed zero.
+
+The matrix applies scale, then rotation, then translation in column-vector
+order. The returned matrix is borrowed and reflects subsequent recomputations.
+Copy its elements with `writeTo` when a stable snapshot is needed. Scene
+ownership and world-transform propagation remain separate work.
