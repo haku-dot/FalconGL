@@ -17,6 +17,18 @@
 2. Before discarding CPU data, confirm that required queries and recovery still work.
 3. Handle context loss and make repeated disposal safe.
 
+### Shader programs
+
+The internal graphics device owns its linked WebGL programs. The renderer can
+reuse a program without recompiling either shader. Successful linking detaches
+and releases the temporary shaders; unsuccessful compilation or linking releases
+any handles allocated by the attempt.
+
+Releasing a program or disposing its device deletes the owned program once.
+Context loss invalidates those handles and ends the current session without
+issuing stale deletions against a restored context. Shader source is not retained
+by the device yet; program recovery is planned for Phase 4.
+
 ## Shared geometry
 
 Two meshes can draw the same geometry. In this example, solid arrows show management responsibilities and dotted arrows show borrowed references.
