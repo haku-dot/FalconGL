@@ -94,6 +94,23 @@ test("uploads interleaved attributes and indices once and reuses the VAO", async
       { location: 1, size: 2 as const, stride: 20, offset: 12 },
     ];
     const input = device.createVertexInput(vertices, indices, layout);
+    // The token must not expose or allow replacement of owned GPU handles.
+    const exposesOnlyMetadata =
+      Reflect.ownKeys(input).length === 2 &&
+      !Reflect.has(input, "vao") &&
+      !Reflect.has(input, "vertexBuffer") &&
+      !Reflect.has(input, "indexBuffer");
+    let rejectsHandleReplacement = false;
+    try {
+      Object.assign(input, {
+        vao: null,
+        vertexBuffer: null,
+        indexBuffer: null,
+      });
+    } catch {
+      rejectsHandleReplacement = true;
+    }
+    const metadataIsImmutable = !Reflect.set(input, "indexCount", 0);
     const previousBindingsRestored =
       gl.getParameter(gl.VERTEX_ARRAY_BINDING) === oldVao &&
       gl.getParameter(gl.ARRAY_BUFFER_BINDING) === oldArray &&
@@ -212,6 +229,9 @@ test("uploads interleaved attributes and indices once and reuses the VAO", async
     return {
       first,
       second,
+      exposesOnlyMetadata,
+      rejectsHandleReplacement,
+      metadataIsImmutable,
       previousBindingsRestored,
       inputDetails,
       repeatCounts,
@@ -254,6 +274,9 @@ test("uploads interleaved attributes and indices once and reuses the VAO", async
   expect(result).toEqual({
     first: inspect,
     second: inspect,
+    exposesOnlyMetadata: true,
+    rejectsHandleReplacement: true,
+    metadataIsImmutable: true,
     previousBindingsRestored: true,
     inputDetails: { indexCount: 3, correctIndexType: true },
     repeatCounts: { uploads: 2, buffers: 2, arrays: 1 },

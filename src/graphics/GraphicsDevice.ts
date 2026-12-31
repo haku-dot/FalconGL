@@ -15,7 +15,7 @@ export interface VertexInput {
   readonly indexType: number;
 }
 
-interface OwnedVertexInput extends VertexInput {
+interface OwnedVertexInput {
   readonly vao: WebGLVertexArrayObject;
   readonly vertexBuffer: WebGLBuffer;
   readonly indexBuffer: WebGLBuffer;
@@ -25,7 +25,7 @@ export class GraphicsDevice {
   #canvas: HTMLCanvasElement | undefined;
   #context: WebGL2RenderingContext | undefined;
   #programs: Set<WebGLProgram> | undefined;
-  #vertexInputs: Set<OwnedVertexInput> | undefined;
+  #vertexInputs: Map<VertexInput, OwnedVertexInput> | undefined;
 
   static create(canvas: HTMLCanvasElement): GraphicsDevice | undefined {
     if (activeCanvases.has(canvas)) {
@@ -191,14 +191,17 @@ export class GraphicsDevice {
           : indices.BYTES_PER_ELEMENT === Uint16Array.BYTES_PER_ELEMENT
             ? gl.UNSIGNED_SHORT
             : gl.UNSIGNED_INT;
-      const input: OwnedVertexInput = {
+      // Keep WebGL handles private to the device. The returned object is an
+      // immutable identity and draw metadata, never the ownership record.
+      const input: VertexInput = Object.freeze({
+        indexCount: indices.length,
+        indexType,
+      });
+      (this.#vertexInputs ??= new Map()).set(input, {
         vao,
         vertexBuffer,
         indexBuffer,
-        indexCount: indices.length,
-        indexType,
-      };
-      (this.#vertexInputs ??= new Set()).add(input);
+      });
       registered = true;
       return input;
     } finally {
@@ -219,18 +222,19 @@ export class GraphicsDevice {
     if (!gl || gl.isContextLost()) {
       throw new Error("The WebGL 2 device is unavailable.");
     }
-    const owned = input as OwnedVertexInput | null;
-    if (owned && !this.#vertexInputs?.has(owned)) {
+    const owned = input ? this.#vertexInputs?.get(input) : undefined;
+    if (input && !owned) {
       throw new Error("The vertex input does not belong to this device.");
     }
     gl.bindVertexArray(owned?.vao ?? null);
   }
 
   deleteVertexInput(input: VertexInput): void {
-    const owned = input as OwnedVertexInput;
-    if (!this.#vertexInputs?.delete(owned)) {
+    const owned = this.#vertexInputs?.get(input);
+    if (!owned) {
       return;
     }
+    this.#vertexInputs?.delete(input);
     const gl = this.#context;
     if (gl && !gl.isContextLost()) {
       if (gl.getParameter(gl.VERTEX_ARRAY_BINDING) === owned.vao) {
@@ -260,7 +264,7 @@ export class GraphicsDevice {
     }
     if (gl && !gl.isContextLost() && this.#vertexInputs) {
       const current = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
-      for (const input of this.#vertexInputs) {
+      for (const input of this.#vertexInputs.values()) {
         if (input.vao === current) gl.bindVertexArray(null);
         releaseVertexInput(gl, input);
       }
