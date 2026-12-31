@@ -122,3 +122,16 @@ test("ZERO and ONE are shared, immutable operands", () => {
   expect(vector.subtract(one)).toEqual({ x: 1, y: 2, z: 3 });
   expect(vector.cross(one)).toEqual({ x: -1, y: 2, z: -1 });
 });
+
+test.each([
+  ["UNIT_X", { x: 1, y: 0, z: 0 }, 2],
+  ["UNIT_Y", { x: 0, y: 1, z: 0 }, 3],
+  ["UNIT_Z", { x: 0, y: 0, z: 1 }, 4],
+] as const)("%s is a shared, immutable unit operand", (name, expected, dot) => {
+  const axis = Vector3[name];
+  expect(axis).toEqual(expected);
+  expect(Vector3[name]).toBe(axis);
+  expect(Object.isFrozen(axis)).toBe(true);
+  expect(Reflect.set(Vector3, name, Vector3.ZERO)).toBe(false);
+  expect(new Vector3(2, 3, 4).dot(axis)).toBe(dot);
+});

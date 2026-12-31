@@ -7,6 +7,9 @@ export interface Vector3Like {
 
 const ZERO: Vector3Like = Object.freeze({ x: 0, y: 0, z: 0 });
 const ONE: Vector3Like = Object.freeze({ x: 1, y: 1, z: 1 });
+const UNIT_X: Vector3Like = Object.freeze({ x: 1, y: 0, z: 0 });
+const UNIT_Y: Vector3Like = Object.freeze({ x: 0, y: 1, z: 0 });
+const UNIT_Z: Vector3Like = Object.freeze({ x: 0, y: 0, z: 1 });
 
 /**
  * A mutable three-dimensional vector with independently stored components.
@@ -25,6 +28,21 @@ export class Vector3 implements Vector3Like {
   /** Shared read-only components (1, 1, 1). */
   static get ONE(): Vector3Like {
     return ONE;
+  }
+
+  /** Shared read-only unit components along the positive X axis (1, 0, 0). */
+  static get UNIT_X(): Vector3Like {
+    return UNIT_X;
+  }
+
+  /** Shared read-only unit components along the positive Y axis (0, 1, 0). */
+  static get UNIT_Y(): Vector3Like {
+    return UNIT_Y;
+  }
+
+  /** Shared read-only unit components along the positive Z axis (0, 0, 1). */
+  static get UNIT_Z(): Vector3Like {
+    return UNIT_Z;
   }
 
   /** Creates a vector. Each omitted component defaults to zero. */

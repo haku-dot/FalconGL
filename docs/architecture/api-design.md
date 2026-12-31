@@ -72,6 +72,9 @@ vector.
 `(0, 0, 0)` and `(1, 1, 1)`. Pass them as operands to methods such as
 `vector.add(Vector3.ONE)`. An output must be a writable `Vector3`.
 
+`Vector3.UNIT_X`, `Vector3.UNIT_Y` and `Vector3.UNIT_Z` provide shared,
+read-only values for the positive X, Y and Z unit directions, respectively.
+
 ## Defaults and integration
 
 - Choose predictable names, minimal setup and low-cost defaults.
