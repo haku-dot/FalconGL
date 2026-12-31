@@ -1,6 +1,6 @@
 import { test as base, expect } from "@playwright/test";
 import { build } from "vite";
-import type { VertexAttribute } from "../../src/graphics-device";
+import type { VertexAttribute } from "../../src/graphics/GraphicsDevice";
 
 const test = base.extend<{ deviceUrl: string }>({
   deviceUrl: async ({ page }, use) => {
@@ -9,7 +9,7 @@ const test = base.extend<{ deviceUrl: string }>({
       logLevel: "silent",
       build: {
         write: false,
-        lib: { entry: "src/graphics-device.ts", formats: ["es"] },
+        lib: { entry: "src/graphics/GraphicsDevice.ts", formats: ["es"] },
       },
     });
     const output = Array.isArray(result) ? result[0] : result;
@@ -40,7 +40,7 @@ test("uploads interleaved attributes and indices once and reuses the VAO", async
   const result = await page.evaluate(async (url) => {
     const { GraphicsDevice } = (await import(
       url
-    )) as typeof import("../../src/graphics-device");
+    )) as typeof import("../../src/graphics/GraphicsDevice");
     const canvas = document.createElement("canvas");
     const gl = canvas.getContext("webgl2");
     const device = GraphicsDevice.create(canvas);
@@ -277,7 +277,7 @@ test("rejects invalid attribute layouts before allocating a VAO", async ({
   const { errors, allocations } = await page.evaluate(async (url) => {
     const { GraphicsDevice } = (await import(
       url
-    )) as typeof import("../../src/graphics-device");
+    )) as typeof import("../../src/graphics/GraphicsDevice");
     const canvas = document.createElement("canvas");
     const gl = canvas.getContext("webgl2");
     const device = GraphicsDevice.create(canvas);
@@ -375,7 +375,7 @@ test("releases partial vertex inputs and restores bindings after setup failures"
     async ({ url, stages }) => {
       const { GraphicsDevice } = (await import(
         url
-      )) as typeof import("../../src/graphics-device");
+      )) as typeof import("../../src/graphics/GraphicsDevice");
       const canvas = document.createElement("canvas");
       const gl = canvas.getContext("webgl2");
       const device = GraphicsDevice.create(canvas);
@@ -517,7 +517,7 @@ test("context loss discards vertex input ownership without touching restored res
   const result = await page.evaluate(async (url) => {
     const { GraphicsDevice } = (await import(
       url
-    )) as typeof import("../../src/graphics-device");
+    )) as typeof import("../../src/graphics/GraphicsDevice");
     const canvas = document.createElement("canvas");
     const gl = canvas.getContext("webgl2");
     const device = GraphicsDevice.create(canvas);
