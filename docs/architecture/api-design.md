@@ -56,23 +56,18 @@ An engine factory method can delegate resource creation to the resource manager.
 ```ts
 import { createEngine } from "falcongl";
 
-const result = createEngine(canvas);
-if (result.ok) {
-  const { engine } = result;
+const engine = createEngine(canvas);
+if (engine) {
   // When the canvas session ends:
   engine.dispose();
 } else {
-  console.warn("Could not start FalconGL", result.reason);
+  // Show a fallback.
 }
 ```
 
-Pass a dedicated `HTMLCanvasElement`. Creation acquires WebGL 2 and clears the color buffer to transparent black. `createEngine` returns an `EngineCreationResult`. Check `ok` before using the engine.
+Pass a dedicated `HTMLCanvasElement`. On success, `createEngine` acquires WebGL 2, clears the color buffer to transparent black and returns an engine. It returns `undefined` if WebGL 2 is unavailable on the canvas or its context is lost.
 
-| Failure reason | What the caller can do |
-| --- | --- |
-| `webgl2-unavailable` | Show a fallback or try another canvas. The browser may lack WebGL 2 or the canvas may already have a different context type. |
-| `context-lost` | Try again once the WebGL 2 context is available. |
-| `canvas-in-use` | Dispose of the existing engine or use another canvas. |
+Each canvas can have one active engine. Calling `createEngine` again on an occupied canvas throws. Dispose of the existing engine before reusing its canvas or pass a different canvas.
 
 Call `dispose()` when the session ends. Repeated calls are safe. Disposal releases FalconGL's canvas registration and event listener. The browser continues to own the WebGL context.
 

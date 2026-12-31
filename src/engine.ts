@@ -1,4 +1,4 @@
-import { GraphicsDevice, type GraphicsDeviceFailure } from "./graphics-device";
+import { GraphicsDevice } from "./graphics-device";
 
 /** A session bound to a WebGL 2 canvas. */
 export interface Engine {
@@ -6,27 +6,22 @@ export interface Engine {
   dispose(): void;
 }
 
-/** A new engine or the reason the canvas could not start a session. */
-export type EngineCreationResult =
-  { ok: true; engine: Engine } | { ok: false; reason: GraphicsDeviceFailure };
-
 /**
  * Starts a session on a dedicated canvas and clears its drawing buffer.
+ * Returns undefined if WebGL 2 is unavailable or the context is lost.
  * Context loss ends the session. The caller can create a new engine once WebGL 2
  * is available again.
+ * @throws If the canvas already has an active engine.
  */
-export function createEngine(canvas: HTMLCanvasElement): EngineCreationResult {
+export function createEngine(canvas: HTMLCanvasElement): Engine | undefined {
   const device = GraphicsDevice.create(canvas);
-  if (typeof device === "string") {
-    return { ok: false, reason: device };
+  if (!device) {
+    return undefined;
   }
 
   return {
-    ok: true,
-    engine: {
-      dispose() {
-        device.dispose();
-      },
+    dispose() {
+      device.dispose();
     },
   };
 }

@@ -1,30 +1,22 @@
 const activeCanvases = new WeakSet<HTMLCanvasElement>();
 
-export type GraphicsDeviceFailure =
-  "canvas-in-use" | "webgl2-unavailable" | "context-lost";
-
 export class GraphicsDevice {
   #canvas: HTMLCanvasElement | undefined;
 
-  static create(
-    canvas: HTMLCanvasElement,
-  ): GraphicsDevice | GraphicsDeviceFailure {
+  static create(canvas: HTMLCanvasElement): GraphicsDevice | undefined {
     if (activeCanvases.has(canvas)) {
-      return "canvas-in-use";
+      throw new Error("The canvas already has an active FalconGL engine.");
     }
 
     const context = canvas.getContext("webgl2");
-    if (!context) {
-      return "webgl2-unavailable";
-    }
-    if (context.isContextLost()) {
-      return "context-lost";
+    if (!context || context.isContextLost()) {
+      return undefined;
     }
 
     context.clearColor(0, 0, 0, 0);
     context.clear(context.COLOR_BUFFER_BIT);
     if (context.isContextLost()) {
-      return "context-lost";
+      return undefined;
     }
 
     return new GraphicsDevice(canvas);
