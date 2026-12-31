@@ -97,6 +97,38 @@ vector.
 `Vector3.UNIT_X`, `Vector3.UNIT_Y` and `Vector3.UNIT_Z` provide shared,
 read-only values for the positive X, Y and Z unit directions, respectively.
 
+#### Matrix4 conventions
+
+| Convention | Matrix4 behavior |
+| --- | --- |
+| Coordinates | Right-handed. Positive angles follow the right-hand rule and are expressed in radians. |
+| Layout | Column-major. The element at row `r`, column `c` has index `4 * c + r`. Translation occupies indices 12–14. |
+| Multiplication | Column vectors. `a.multiply(b, out)` computes `A × B`, so `B` acts first. The model, view and projection order is `P × V × M × point`. |
+
+`new Matrix4()` creates an identity matrix. `setIdentity`, `setTranslation`,
+`setScale` and `setRotationX/Y/Z` replace the receiver with the specified
+transform. `set` accepts 16 elements in column-major order. `writeTo` copies
+them to a caller-owned `Float32Array` or `Float64Array` with room for 16
+elements. A `Float32Array` can be passed to WebGL's `uniformMatrix4fv` with
+`transpose` set to `false`.
+
+`Matrix4.IDENTITY` and `Matrix4.ZERO` are shared, read-only matrices. All 16
+elements of `Matrix4.ZERO` are zero. Use either constant as a multiplication
+operand and pass a mutable `Matrix4` as the output when calling methods on a
+constant that write a matrix. Attempts to write to a constant throw
+`TypeError`.
+
+`multiply` and `invert` default to writing in place. Supply an output matrix
+to reuse other storage, including either multiplication operand. `invert`
+leaves the output untouched and returns `undefined` when the computed
+determinant is zero or non-finite, or the inverse has non-finite elements.
+Inversion uses JavaScript floating-point arithmetic, so extreme magnitudes
+and ill-conditioned matrices can cause overflow, underflow or loss of precision.
+
+`transformPoint(point, out)` multiplies `(x, y, z, 1)` and divides the result
+by its homogeneous `w`. The output vector may also be the input. A zero or
+non-finite `w` returns `undefined` and preserves the output.
+
 ## Defaults and integration
 
 - Choose predictable names, minimal setup and low-cost defaults.
