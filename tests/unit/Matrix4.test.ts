@@ -1,10 +1,10 @@
 import { expect, test } from "vitest";
 import { Matrix4, Vector3 } from "../../src/index";
 
-function elements(matrix: Matrix4): number[] {
+function elements(matrix: Matrix4): Float64Array {
   const values = new Float64Array(16);
   matrix.writeTo(values);
-  return Array.from(values);
+  return values;
 }
 
 function expectPoint(actual: Vector3, x: number, y: number, z: number): void {
@@ -15,7 +15,9 @@ function expectPoint(actual: Vector3, x: number, y: number, z: number): void {
 
 test("starts at identity, resets in place and copies column-major values", () => {
   const matrix = new Matrix4();
-  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  const identity = new Float64Array([
+    1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
+  ]);
   expect(elements(matrix)).toEqual(identity);
 
   const buffer = new Float32Array(17).fill(-1);
@@ -87,23 +89,12 @@ test("composes right to left and supports output aliasing either operand", () =>
 });
 
 test("divides by homogeneous w and preserves the output at w = 0", () => {
+  // prettier-ignore
   const matrix = new Matrix4().set(
-    1,
-    0,
-    0,
-    0,
-    0,
-    1,
-    0,
-    0,
-    0,
-    0,
-    1,
-    1,
-    0,
-    0,
-    0,
-    0,
+    1, 0, 0, 0,
+    0, 1, 0, 0,
+    0, 0, 1, 1,
+    0, 0, 0, 0,
   );
   const out = new Vector3();
   expect(matrix.transformPoint(new Vector3(6, 8, 2), out)).toBe(out);
@@ -126,23 +117,12 @@ test("inverts a composed affine transform and round-trips a point in place", () 
 });
 
 test("inverts a dense projective matrix on both sides", () => {
+  // prettier-ignore
   const matrix = new Matrix4().set(
-    5,
-    -2,
-    3,
-    1,
-    2,
-    6,
-    -1,
-    2,
-    1,
-    3,
-    4,
-    -1,
-    4,
-    1,
-    -2,
-    5,
+    5, -2, 3, 1,
+    2, 6, -1, 2,
+    1, 3, 4, -1,
+    4, 1, -2, 5,
   );
   const original = elements(matrix);
   const inverse = new Matrix4();
