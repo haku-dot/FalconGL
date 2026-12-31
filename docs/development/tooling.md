@@ -24,7 +24,7 @@ pnpm check
 | `pnpm typecheck` | Strict TypeScript checks for the library |
 | `pnpm lint` | ESLint checks for source and tests |
 | `pnpm format` | Prettier formatting check without rewriting files |
-| `pnpm test` | Vitest import test in Node.js |
+| `pnpm test` | Vitest unit tests in Node.js |
 | `pnpm build` | ES module and type declarations in `dist/` |
 | `pnpm test:browser` | Playwright import test for the built module |
 
@@ -32,4 +32,4 @@ pnpm check
 
 ## Current coverage
 
-The entry point is intentionally empty until the first public API is approved. The smoke tests cover module loading only. The package is private to prevent accidental publication.
+The unit tests cover Vector3 operations and confirm that the entry point loads in Node.js. The browser smoke test checks that the built module loads. The package is private to prevent accidental publication.
