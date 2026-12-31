@@ -1,4 +1,4 @@
-import { type Matrix4 } from "./Matrix4";
+import { Matrix4, type MutableMatrix4, writeMatrix4 } from "./Matrix4";
 import { type Vector3Like } from "./Vector3";
 
 /** Four components that can be read by a quaternion operation. */
@@ -81,14 +81,25 @@ abstract class QuaternionOperations implements QuaternionLike {
   }
 
   /**
-   * Writes the rotation to a caller-owned matrix without changing this quaternion.
-   * Non-unit quaternions are accepted. All-zero or non-finite components write
-   * the identity matrix.
+   * Returns the rotation as an immutable matrix.
+   * Non-unit quaternions are accepted. All-zero or non-finite components
+   * produce the identity matrix.
    */
-  toMatrix4(out: Matrix4): Matrix4 {
+  toMatrix4(): Matrix4 {
+    return this.#toMatrix4();
+  }
+
+  /** Writes the rotation into a caller-owned matrix. */
+  toMatrix4Into(out: MutableMatrix4): MutableMatrix4 {
+    return this.#toMatrix4(out);
+  }
+
+  #toMatrix4(): Matrix4;
+  #toMatrix4(out: MutableMatrix4): MutableMatrix4;
+  #toMatrix4(out?: MutableMatrix4): Matrix4 | MutableMatrix4 {
     const maxComponent = this.#maxMagnitude();
     if (maxComponent === 0 || !Number.isFinite(maxComponent)) {
-      return out.setIdentity();
+      return out ? out.setIdentity() : Matrix4.IDENTITY;
     }
 
     const x = this.x / maxComponent;
@@ -107,7 +118,8 @@ abstract class QuaternionOperations implements QuaternionLike {
     const zw = z * w * factor;
 
     // prettier-ignore
-    return out.set(
+    return writeMatrix4(
+      out,
       1 - yy - zz, xy + zw, xz - yw, 0,
       xy - zw, 1 - xx - zz, yz + xw, 0,
       xz + yw, yz - xw, 1 - xx - yy, 0,

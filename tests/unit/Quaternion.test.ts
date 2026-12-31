@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import {
   Matrix4,
+  MutableMatrix4,
   MutableQuaternion,
   MutableVector3,
   Quaternion,
@@ -8,7 +9,10 @@ import {
   type Vector3Like,
 } from "../../src/index";
 
-function expectRotation(actual: Matrix4, expected: Matrix4): void {
+function expectRotation(
+  actual: Matrix4 | MutableMatrix4,
+  expected: Matrix4 | MutableMatrix4,
+): void {
   const actualPoint = new MutableVector3();
   const expectedPoint = new MutableVector3();
   for (const point of [
@@ -53,7 +57,7 @@ test("shares the identity quaternion as a neutral multiplication operand", () =>
   expect(IDENTITY.multiply(rotation)).toEqual(rotation);
   expect(rotation.multiply(IDENTITY)).toEqual(rotation);
   expect(IDENTITY.normalize()).toEqual(IDENTITY);
-  expectRotation(IDENTITY.toMatrix4(new Matrix4()), Matrix4.IDENTITY);
+  expectRotation(IDENTITY.toMatrix4(), Matrix4.IDENTITY);
 });
 
 test("normalizes across finite magnitudes without changing its input", () => {
@@ -78,20 +82,23 @@ test("normalizes across finite magnitudes without changing its input", () => {
 test("rotates basis vectors in the same direction as Matrix4 axis rotations", () => {
   const angle = 0.8;
   const cases: [Vector3Like, Matrix4][] = [
-    [Vector3.UNIT_X, new Matrix4().setRotationX(angle)],
-    [{ x: 0, y: Number.MIN_VALUE, z: 0 }, new Matrix4().setRotationY(angle)],
-    [{ x: 0, y: 0, z: Number.MAX_VALUE }, new Matrix4().setRotationZ(angle)],
+    [Vector3.UNIT_X, Matrix4.fromRotationX(angle)],
+    [{ x: 0, y: Number.MIN_VALUE, z: 0 }, Matrix4.fromRotationY(angle)],
+    [{ x: 0, y: 0, z: Number.MAX_VALUE }, Matrix4.fromRotationZ(angle)],
   ];
-  const out = new Matrix4();
+  const out = new MutableMatrix4();
 
   for (const [axis, expected] of cases) {
     const quaternion = Quaternion.fromAxisAngle(axis, angle);
-    expect(quaternion.toMatrix4(out.setTranslation(4, 5, 6))).toBe(out);
+    expect(quaternion.toMatrix4Into(out.setTranslation(4, 5, 6))).toBe(out);
     expectRotation(out, expected);
+    const value = quaternion.toMatrix4();
+    expect(Object.isFrozen(value)).toBe(true);
+    expectRotation(value, expected);
   }
 
   const axis = { x: 2, y: -3, z: 4 };
-  Quaternion.fromAxisAngle(axis, angle).toMatrix4(out);
+  Quaternion.fromAxisAngle(axis, angle).toMatrix4Into(out);
   const rotatedAxis = out.transformPoint(axis)!;
   expect(rotatedAxis.x).toBeCloseTo(axis.x, 12);
   expect(rotatedAxis.y).toBeCloseTo(axis.y, 12);
@@ -100,12 +107,12 @@ test("rotates basis vectors in the same direction as Matrix4 axis rotations", ()
 
 test("maps equivalent signs and finite scales to the same rotation", () => {
   const quaternion = new Quaternion(1, -1, 1, 1);
-  const expected = quaternion.toMatrix4(new Matrix4());
-  const out = new Matrix4();
+  const expected = quaternion.toMatrix4();
+  const out = new MutableMatrix4();
 
   for (const magnitude of [-1, Number.MIN_VALUE, Number.MAX_VALUE]) {
     const scaled = new Quaternion(magnitude, -magnitude, magnitude, magnitude);
-    expectRotation(scaled.toMatrix4(out), expected);
+    expectRotation(scaled.toMatrix4Into(out), expected);
     expect(scaled).toEqual(
       new Quaternion(magnitude, -magnitude, magnitude, magnitude),
     );
@@ -113,7 +120,7 @@ test("maps equivalent signs and finite scales to the same rotation", () => {
 });
 
 test("uses identity for degenerate inputs and overwrites prior output", () => {
-  const matrix = new Matrix4();
+  const matrix = new MutableMatrix4();
   const invalidRotations = [
     new Quaternion(0, 0, 0, 0),
     new Quaternion(0, 0, Infinity, 1),
@@ -122,8 +129,9 @@ test("uses identity for degenerate inputs and overwrites prior output", () => {
 
   for (const quaternion of invalidRotations) {
     expect(quaternion.normalize()).toBe(Quaternion.IDENTITY);
+    expect(quaternion.toMatrix4()).toBe(Matrix4.IDENTITY);
     expectRotation(
-      quaternion.toMatrix4(matrix.setScale(2, 3, 4)),
+      quaternion.toMatrix4Into(matrix.setScale(2, 3, 4)),
       Matrix4.IDENTITY,
     );
   }
@@ -143,20 +151,20 @@ test("composes in Matrix4 order without changing either operand", () => {
   const yAngle = -Math.PI / 2;
   const left = Quaternion.fromAxisAngle(Vector3.UNIT_X, xAngle);
   const right = Quaternion.fromAxisAngle(Vector3.UNIT_Y, yAngle);
-  const xRotation = new Matrix4().setRotationX(xAngle);
-  const yRotation = new Matrix4().setRotationY(yAngle);
-  const expected = xRotation.multiply(yRotation, new Matrix4());
-  const reversed = yRotation.multiply(xRotation, new Matrix4());
-  const matrix = new Matrix4();
+  const xRotation = Matrix4.fromRotationX(xAngle);
+  const yRotation = Matrix4.fromRotationY(yAngle);
+  const expected = xRotation.multiply(yRotation);
+  const reversed = yRotation.multiply(xRotation);
+  const matrix = new MutableMatrix4();
 
   const result = left.multiply(right);
   expect(result).not.toBe(left);
   expect(result).not.toBe(right);
   expect(Object.isFrozen(result)).toBe(true);
-  expectRotation(result.toMatrix4(matrix), expected);
-  expectRotation(right.multiply(left).toMatrix4(matrix), reversed);
-  expectRotation(left.toMatrix4(matrix), xRotation);
-  expectRotation(right.toMatrix4(matrix), yRotation);
+  expectRotation(result.toMatrix4Into(matrix), expected);
+  expectRotation(right.multiply(left).toMatrix4Into(matrix), reversed);
+  expectRotation(left.toMatrix4Into(matrix), xRotation);
+  expectRotation(right.toMatrix4Into(matrix), yRotation);
 
   const nonUnit = new Quaternion(0, 0, 0, 2);
   expect(nonUnit.multiply(nonUnit)).toEqual(new Quaternion(0, 0, 0, 4));
@@ -178,10 +186,7 @@ test("reuses quaternion outputs across rotation operations", () => {
   const normalized = out.normalize();
   expect(out.normalizeInto(out)).toBe(out);
   expect(out).toMatchObject(normalized);
-  expectRotation(
-    out.toMatrix4(new Matrix4()),
-    normalized.toMatrix4(new Matrix4()),
-  );
+  expectRotation(out.toMatrix4(), normalized.toMatrix4());
 });
 
 test("writes identity over a previously populated quaternion output", () => {

@@ -1,4 +1,4 @@
-export { Matrix4 } from "./math/Matrix4";
+export { Matrix4, MutableMatrix4 } from "./math/Matrix4";
 export {
   MutableQuaternion,
   Quaternion,

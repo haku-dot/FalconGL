@@ -2,76 +2,23 @@ import { type MutableVector3, Vector3, type Vector3Like } from "./Vector3";
 
 type Column = [number, number, number, number];
 type Elements = [...Column, ...Column, ...Column, ...Column];
+type MatrixOperand = Matrix4 | MutableMatrix4;
+
+let elementsOf: (matrix: MatrixOperations) => Elements;
 
 /**
- * A mutable 4 × 4 matrix for right-handed coordinates and column vectors.
- *
- * @remarks
- * Values are read and written in column-major order. A product A × B
- * applies B first. Operations with an output support reusing either operand
- * as the output, and return the output on success.
+ * Shared calculations for right-handed coordinates and column vectors.
+ * Elements are stored in column-major order. A product A × B applies B first.
  */
-export class Matrix4 {
-  // prettier-ignore
-  readonly #elements: Elements = [
-    1, 0, 0, 0,
-    0, 1, 0, 0,
-    0, 0, 1, 0,
-    0, 0, 0, 1,
-  ];
+abstract class MatrixOperations {
+  readonly #elements: Elements;
 
-  static #identity: Matrix4 | undefined;
-  static #zero: Matrix4 | undefined;
-
-  /** Shared identity matrix. Pass a mutable Matrix4 for any matrix output. */
-  static get IDENTITY(): Matrix4 {
-    return (Matrix4.#identity ??= Matrix4.#createConstant(false));
+  static {
+    elementsOf = (matrix) => matrix.#elements;
   }
 
-  /** Shared zero matrix. All 16 elements are zero. */
-  static get ZERO(): Matrix4 {
-    return (Matrix4.#zero ??= Matrix4.#createConstant(true));
-  }
-
-  static #createConstant(zero: boolean): Matrix4 {
-    const matrix = new Matrix4();
-    if (zero) {
-      matrix.#elements.fill(0);
-    }
-    Object.freeze(matrix.#elements);
-    Object.freeze(matrix);
-    return matrix;
-  }
-
-  /** Creates an identity matrix. */
-  constructor() {}
-
-  /** Replaces all elements in column-major order. Indices are column, row. */
-  // prettier-ignore
-  set(
-    c0r0: number, c0r1: number, c0r2: number, c0r3: number,
-    c1r0: number, c1r1: number, c1r2: number, c1r3: number,
-    c2r0: number, c2r1: number, c2r2: number, c2r3: number,
-    c3r0: number, c3r1: number, c3r2: number, c3r3: number,
-  ): Matrix4 {
-    const elements = this.#elements;
-    elements[0] = c0r0;
-    elements[1] = c0r1;
-    elements[2] = c0r2;
-    elements[3] = c0r3;
-    elements[4] = c1r0;
-    elements[5] = c1r1;
-    elements[6] = c1r2;
-    elements[7] = c1r3;
-    elements[8] = c2r0;
-    elements[9] = c2r1;
-    elements[10] = c2r2;
-    elements[11] = c2r3;
-    elements[12] = c3r0;
-    elements[13] = c3r1;
-    elements[14] = c3r2;
-    elements[15] = c3r3;
-    return this;
+  constructor(elements: Elements) {
+    this.#elements = elements;
   }
 
   /**
@@ -79,50 +26,31 @@ export class Matrix4 {
    * @throws RangeError if the output has fewer than 16 elements.
    */
   writeTo(out: Float32Array | Float64Array): void {
-    out.set(this.#elements);
+    Float32Array.prototype.set.call(out, this.#elements);
   }
 
-  /** Replaces this matrix with the identity. */
-  setIdentity(): Matrix4 {
-    return this.set(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+  /** Returns this × other as an immutable matrix. */
+  multiply(other: MatrixOperand): Matrix4 {
+    // prettier-ignore
+    const result: Elements = [
+      0, 0, 0, 0,
+      0, 0, 0, 0,
+      0, 0, 0, 0,
+      0, 0, 0, 0,
+    ];
+    this.#multiply(other, result);
+    return new Matrix4(...result);
   }
 
-  /** Replaces this matrix with a translation along the three axes. */
-  setTranslation(x: number, y: number, z: number): Matrix4 {
-    return this.set(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1);
+  /** Writes this × other, allowing either mutable operand to be the output. */
+  multiplyInto(other: MatrixOperand, out: MutableMatrix4): MutableMatrix4 {
+    this.#multiply(other, out.#elements);
+    return out;
   }
 
-  /** Replaces this matrix with a scale along the three axes. */
-  setScale(x: number, y: number, z: number): Matrix4 {
-    return this.set(x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1);
-  }
-
-  /** Replaces this matrix with a right-handed X-axis rotation in radians. */
-  setRotationX(angle: number): Matrix4 {
-    const c = Math.cos(angle);
-    const s = Math.sin(angle);
-    return this.set(1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1);
-  }
-
-  /** Replaces this matrix with a right-handed Y-axis rotation in radians. */
-  setRotationY(angle: number): Matrix4 {
-    const c = Math.cos(angle);
-    const s = Math.sin(angle);
-    return this.set(c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1);
-  }
-
-  /** Replaces this matrix with a right-handed Z-axis rotation in radians. */
-  setRotationZ(angle: number): Matrix4 {
-    const c = Math.cos(angle);
-    const s = Math.sin(angle);
-    return this.set(c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
-  }
-
-  /** Writes this × other. The output defaults to this matrix. */
-  multiply(other: Matrix4, out: Matrix4 = this): Matrix4 {
+  #multiply(other: MatrixOperand, result: Elements): void {
     const a = this.#elements;
     const b = other.#elements;
-    const result = out.#elements;
 
     // Cache the left operand before writing. Each right column is read before
     // its result column is written, so either operand can also be the output.
@@ -142,15 +70,24 @@ export class Matrix4 {
       result[column + 2] = a20 * x + a21 * y + a22 * z + a23 * w;
       result[column + 3] = a30 * x + a31 * y + a32 * z + a33 * w;
     }
-    return out;
   }
 
   /**
-   * Writes the inverse to the output, which defaults to this matrix.
-   * Returns undefined and leaves the output unchanged if the computed
-   * determinant is zero or non-finite, or any inverse element is non-finite.
+   * Returns the inverse as an immutable matrix, or undefined if the computed
+   * determinant is zero or non-finite or an inverse element is non-finite.
    */
-  invert(out: Matrix4 = this): Matrix4 | undefined {
+  invert(): Matrix4 | undefined {
+    return this.#invert();
+  }
+
+  /** Writes the inverse to a mutable output and preserves it on failure. */
+  invertInto(out: MutableMatrix4): MutableMatrix4 | undefined {
+    return this.#invert(out);
+  }
+
+  #invert(): Matrix4 | undefined;
+  #invert(out: MutableMatrix4): MutableMatrix4 | undefined;
+  #invert(out?: MutableMatrix4): MatrixOperand | undefined {
     const m = this.#elements;
 
     // Reuse 2 × 2 minors from the first and last pairs of columns.
@@ -221,7 +158,8 @@ export class Matrix4 {
     }
 
     // prettier-ignore
-    return out.set(
+    return writeMatrix4(
+      out,
       i00, i01, i02, i03,
       i10, i11, i12, i13,
       i20, i21, i22, i23,
@@ -268,4 +206,178 @@ export class Matrix4 {
     const tz = (m[2] * x + m[6] * y + m[10] * z + m[14]) / w;
     return out ? out.set(tx, ty, tz) : new Vector3(tx, ty, tz);
   }
+}
+
+/** An immutable 4 × 4 matrix. */
+export class Matrix4 extends MatrixOperations {
+  declare private readonly immutable: void;
+  static #identity: Matrix4 | undefined;
+  static #zero: Matrix4 | undefined;
+
+  /** Shared identity matrix. */
+  static get IDENTITY(): Matrix4 {
+    return (Matrix4.#identity ??= new Matrix4());
+  }
+
+  /** Shared zero matrix. All 16 elements are zero. */
+  static get ZERO(): Matrix4 {
+    // prettier-ignore
+    return (Matrix4.#zero ??= new Matrix4(
+      0, 0, 0, 0,
+      0, 0, 0, 0,
+      0, 0, 0, 0,
+      0, 0, 0, 0,
+    ));
+  }
+
+  /** Creates a matrix from column-major elements, defaulting to identity. */
+  // prettier-ignore
+  constructor(
+    c0r0 = 1, c0r1 = 0, c0r2 = 0, c0r3 = 0,
+    c1r0 = 0, c1r1 = 1, c1r2 = 0, c1r3 = 0,
+    c2r0 = 0, c2r1 = 0, c2r2 = 1, c2r3 = 0,
+    c3r0 = 0, c3r1 = 0, c3r2 = 0, c3r3 = 1,
+  ) {
+    const elements: Elements = [
+      c0r0, c0r1, c0r2, c0r3,
+      c1r0, c1r1, c1r2, c1r3,
+      c2r0, c2r1, c2r2, c2r3,
+      c3r0, c3r1, c3r2, c3r3,
+    ];
+    Object.freeze(elements);
+    super(elements);
+    Object.freeze(this);
+  }
+
+  /** Creates a translation along the three axes. */
+  static fromTranslation(x: number, y: number, z: number): Matrix4 {
+    return new Matrix4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1);
+  }
+
+  /** Creates a scale along the three axes. */
+  static fromScale(x: number, y: number, z: number): Matrix4 {
+    return new Matrix4(x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1);
+  }
+
+  /** Creates a right-handed X-axis rotation in radians. */
+  static fromRotationX(angle: number): Matrix4 {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    return new Matrix4(1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1);
+  }
+
+  /** Creates a right-handed Y-axis rotation in radians. */
+  static fromRotationY(angle: number): Matrix4 {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    return new Matrix4(c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1);
+  }
+
+  /** Creates a right-handed Z-axis rotation in radians. */
+  static fromRotationZ(angle: number): Matrix4 {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    return new Matrix4(c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+  }
+}
+
+/** Writable 4 × 4 matrix for reuse as an output. Defaults to identity. */
+export class MutableMatrix4 extends MatrixOperations {
+  // prettier-ignore
+  constructor() {
+    super([
+      1, 0, 0, 0,
+      0, 1, 0, 0,
+      0, 0, 1, 0,
+      0, 0, 0, 1,
+    ]);
+  }
+
+  /** Replaces all elements in column-major order. Indices are column, row. */
+  // prettier-ignore
+  set(
+    c0r0: number, c0r1: number, c0r2: number, c0r3: number,
+    c1r0: number, c1r1: number, c1r2: number, c1r3: number,
+    c2r0: number, c2r1: number, c2r2: number, c2r3: number,
+    c3r0: number, c3r1: number, c3r2: number, c3r3: number,
+  ): this {
+    const elements = elementsOf(this);
+    elements[0] = c0r0;
+    elements[1] = c0r1;
+    elements[2] = c0r2;
+    elements[3] = c0r3;
+    elements[4] = c1r0;
+    elements[5] = c1r1;
+    elements[6] = c1r2;
+    elements[7] = c1r3;
+    elements[8] = c2r0;
+    elements[9] = c2r1;
+    elements[10] = c2r2;
+    elements[11] = c2r3;
+    elements[12] = c3r0;
+    elements[13] = c3r1;
+    elements[14] = c3r2;
+    elements[15] = c3r3;
+    return this;
+  }
+
+  /** Replaces this matrix with the identity. */
+  setIdentity(): this {
+    return this.set(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+  }
+
+  /** Replaces this matrix with a translation along the three axes. */
+  setTranslation(x: number, y: number, z: number): this {
+    return this.set(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1);
+  }
+
+  /** Replaces this matrix with a scale along the three axes. */
+  setScale(x: number, y: number, z: number): this {
+    return this.set(x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1);
+  }
+
+  /** Replaces this matrix with a right-handed X-axis rotation in radians. */
+  setRotationX(angle: number): this {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    return this.set(1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1);
+  }
+
+  /** Replaces this matrix with a right-handed Y-axis rotation in radians. */
+  setRotationY(angle: number): this {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    return this.set(c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1);
+  }
+
+  /** Replaces this matrix with a right-handed Z-axis rotation in radians. */
+  setRotationZ(angle: number): this {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    return this.set(c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+  }
+}
+
+/** @internal Writes column-major elements to an output or creates a value. */
+// prettier-ignore
+export function writeMatrix4(
+  out: MutableMatrix4 | undefined,
+  c0r0: number, c0r1: number, c0r2: number, c0r3: number,
+  c1r0: number, c1r1: number, c1r2: number, c1r3: number,
+  c2r0: number, c2r1: number, c2r2: number, c2r3: number,
+  c3r0: number, c3r1: number, c3r2: number, c3r3: number,
+): MatrixOperand {
+  return out
+    ? out.set(
+        c0r0, c0r1, c0r2, c0r3,
+        c1r0, c1r1, c1r2, c1r3,
+        c2r0, c2r1, c2r2, c2r3,
+        c3r0, c3r1, c3r2, c3r3,
+      )
+    : new Matrix4(
+        c0r0, c0r1, c0r2, c0r3,
+        c1r0, c1r1, c1r2, c1r3,
+        c2r0, c2r1, c2r2, c2r3,
+        c3r0, c3r1, c3r2, c3r3,
+      );
 }
