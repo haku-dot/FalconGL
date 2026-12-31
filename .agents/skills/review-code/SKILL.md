@@ -1,9 +1,9 @@
 ---
-name: review-falcongl
+name: review-code
 description: Review FalconGL pull requests, commits, and local diffs for correctness, API consistency and compatibility, readability, resource ownership, and rendering cost. Use when asked to review a change in FalconGL.
 ---
 
-# Review FalconGL
+# Review Code
 
 ## Review workflow
 
