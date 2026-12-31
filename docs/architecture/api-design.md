@@ -19,6 +19,28 @@ Before exporting a symbol, decide whether callers need it and whether we can mai
 3. **Provide a transition.** When replacing an API, mark the old entry point with `@deprecated`, identify the replacement and keep the old behavior available during the transition. Announce the removal plan and publish a before-and-after example.
 4. **Verify the upgrade.** Test representative calls from the previous release for both TypeScript compatibility and runtime behavior. Cover any intended migration path.
 
+## Choosing a creation API
+
+Choose the creation pattern based on who manages the object's lifetime. The examples below illustrate the design direction. Exact signatures are still under discussion.
+
+| What callers need | Creation pattern | Examples |
+| --- | --- | --- |
+| An engine bound to a canvas | Export a factory function | `createEngine(canvas)` |
+| A scene managed by an engine | Use an engine factory method | `engine.createScene()` |
+| An object registered in a scene | Use a scene factory method | `scene.createMesh(...)`, `scene.createCamera(...)` |
+| A resource that can be shared across scenes in an engine | Use an engine factory method | `engine.createGeometry(...)`, `engine.createMaterial(...)`, `engine.createTexture(...)` |
+| A standalone math value | Export a class with a public constructor | `new Vector3(1, 2, 3)`, `new Matrix4()`, `new Quaternion()` |
+
+### Managed objects
+
+Expose the factory and a public TypeScript interface for the returned object. Keep concrete classes private so FalconGL can change allocation, registration and storage without requiring callers to change their code. Factories alone do not reduce memory use.
+
+An engine factory method can delegate resource creation to the resource manager. Keep the renderer, graphics device and memory tracker internal. Callers should never need to construct them or inspect their runtime class.
+
+### Standalone math values
+
+Use public constructors for independent values such as `Vector2`, `Vector3`, `Matrix3`, `Matrix4` and `Quaternion`. These values need no engine, scene registration or GPU cleanup. Once published, their constructors and runtime class identity become part of the compatibility contract.
+
 ## Defaults and integration
 
 - Choose predictable names, minimal setup and low-cost defaults.
