@@ -2,22 +2,25 @@ import { expect, test } from "vitest";
 import {
   Matrix4,
   MutableQuaternion,
+  MutableVector3,
   Quaternion,
   Vector3,
   type Vector3Like,
 } from "../../src/index";
 
 function expectRotation(actual: Matrix4, expected: Matrix4): void {
-  const actualPoint = new Vector3();
-  const expectedPoint = new Vector3();
+  const actualPoint = new MutableVector3();
+  const expectedPoint = new MutableVector3();
   for (const point of [
     Vector3.ZERO,
     Vector3.UNIT_X,
     Vector3.UNIT_Y,
     Vector3.UNIT_Z,
   ]) {
-    expect(actual.transformPoint(point, actualPoint)).toBe(actualPoint);
-    expect(expected.transformPoint(point, expectedPoint)).toBe(expectedPoint);
+    expect(actual.transformPointInto(point, actualPoint)).toBe(actualPoint);
+    expect(expected.transformPointInto(point, expectedPoint)).toBe(
+      expectedPoint,
+    );
     expect(actualPoint.x).toBeCloseTo(expectedPoint.x, 12);
     expect(actualPoint.y).toBeCloseTo(expectedPoint.y, 12);
     expect(actualPoint.z).toBeCloseTo(expectedPoint.z, 12);
@@ -89,7 +92,7 @@ test("rotates basis vectors in the same direction as Matrix4 axis rotations", ()
 
   const axis = { x: 2, y: -3, z: 4 };
   Quaternion.fromAxisAngle(axis, angle).toMatrix4(out);
-  const rotatedAxis = out.transformPoint(axis, new Vector3())!;
+  const rotatedAxis = out.transformPoint(axis)!;
   expect(rotatedAxis.x).toBeCloseTo(axis.x, 12);
   expect(rotatedAxis.y).toBeCloseTo(axis.y, 12);
   expect(rotatedAxis.z).toBeCloseTo(axis.z, 12);

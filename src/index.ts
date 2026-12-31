@@ -6,4 +6,4 @@ export {
 } from "./math/Quaternion";
 export { createEngine } from "./engine/Engine";
 export type { Engine } from "./engine/Engine";
-export { Vector3, type Vector3Like } from "./math/Vector3";
+export { MutableVector3, Vector3, type Vector3Like } from "./math/Vector3";

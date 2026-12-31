@@ -79,23 +79,28 @@ Use public constructors for independent values such as `Vector2`, `Vector3`, `Ma
 
 #### Vector3 operations
 
-`Vector3` stores three writable components. Each omitted constructor argument
-defaults to zero. Use `set(x, y, z)` to replace the components of an existing
-vector.
+`Vector3` is an immutable value. Each omitted constructor argument defaults
+to zero. Operations accept any `Vector3Like` as a vector operand.
 
-- `add`, `subtract`, `scale`, `cross` and `normalize` write into the receiver by
-  default. Pass an output vector to write to it instead. These methods return
-  the output and support using either operand as the output.
+- `add`, `subtract`, `scale`, `cross` and `normalize` return immutable
+  vectors and leave their operands unchanged.
+- The corresponding `addInto`, `subtractInto`, `scaleInto`, `crossInto` and
+  `normalizeInto` operations write into a caller-owned `MutableVector3` and
+  return it. The output may also be an operand.
 - `dot` and `length` return numbers and leave their operands unchanged.
-- `normalize` writes `(0, 0, 0)` for a zero-length vector, even when the output
-  already contains a different value.
+- For a zero-length vector, `normalize` returns `Vector3.ZERO` and
+  `normalizeInto` overwrites the output with `(0, 0, 0)`.
 
-`Vector3.ZERO` and `Vector3.ONE` are shared, read-only component values for
-`(0, 0, 0)` and `(1, 1, 1)`. Pass them as operands to methods such as
-`vector.add(Vector3.ONE)`. An output must be a writable `Vector3`.
+`Vector3.ZERO` and `Vector3.ONE` are shared values for `(0, 0, 0)` and
+`(1, 1, 1)`. Pass them as operands to methods such as `vector.add(Vector3.ONE)`.
 
 `Vector3.UNIT_X`, `Vector3.UNIT_Y` and `Vector3.UNIT_Z` provide shared,
 read-only values for the positive X, Y and Z unit directions, respectively.
+
+When migrating in-place calculations, assign the returned value
+(`v = v.normalize()`) or keep a `MutableVector3` and explicitly write into it
+(`v.normalizeInto(v)`). Use `MutableVector3.set(x, y, z)` to replace components
+in reusable storage.
 
 #### Matrix4 conventions
 
@@ -125,9 +130,11 @@ determinant is zero or non-finite, or the inverse has non-finite elements.
 Inversion uses JavaScript floating-point arithmetic, so extreme magnitudes
 and ill-conditioned matrices can cause overflow, underflow or loss of precision.
 
-`transformPoint(point, out)` multiplies `(x, y, z, 1)` and divides the result
-by its homogeneous `w`. The output vector may also be the input. A zero or
-non-finite `w` returns `undefined` and preserves the output.
+`transformPoint(point)` multiplies `(x, y, z, 1)`, divides by its homogeneous
+`w` and returns an immutable `Vector3`. Use
+`transformPointInto(point, out)` with a `MutableVector3` for caller-owned output.
+The output vector may also be the input. A zero or non-finite `w` returns
+`undefined` and preserves the output.
 
 #### Quaternion rotations
 

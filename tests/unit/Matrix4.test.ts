@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { Matrix4, Vector3 } from "../../src/index";
+import {
+  Matrix4,
+  MutableVector3,
+  Vector3,
+  type Vector3Like,
+} from "../../src/index";
 
 function elements(matrix: Matrix4): Float64Array {
   const values = new Float64Array(16);
@@ -7,7 +12,12 @@ function elements(matrix: Matrix4): Float64Array {
   return values;
 }
 
-function expectPoint(actual: Vector3, x: number, y: number, z: number): void {
+function expectPoint(
+  actual: Vector3Like,
+  x: number,
+  y: number,
+  z: number,
+): void {
   expect(actual.x).toBeCloseTo(x, 12);
   expect(actual.y).toBeCloseTo(y, 12);
   expect(actual.z).toBeCloseTo(z, 12);
@@ -65,16 +75,21 @@ test("protects the shared matrices from writes", () => {
   expect(elements(ZERO)).toEqual(new Float64Array(16));
 });
 
-test("translates and scales known points using caller-owned output", () => {
+test("translates and scales points as values or using caller-owned output", () => {
   const point = new Vector3(1, 2, 3);
-  const out = new Vector3();
+  const out = new MutableVector3();
   const matrix = new Matrix4();
-  expect(matrix.setTranslation(4, -2, 1).transformPoint(point, out)).toBe(out);
+  matrix.setTranslation(4, -2, 1);
+  const translated = matrix.transformPoint(point);
+  expect(translated).toEqual(new Vector3(5, 0, 4));
+  expect(Object.isFrozen(translated)).toBe(true);
+  expect(matrix.transformPointInto(point, out)).toBe(out);
   expectPoint(out, 5, 0, 4);
   expectPoint(point, 1, 2, 3);
 
-  expect(matrix.setScale(2, -3, 0.5).transformPoint(point, point)).toBe(point);
-  expectPoint(point, 2, -6, 1.5);
+  out.set(1, 2, 3);
+  expect(matrix.setScale(2, -3, 0.5).transformPointInto(out, out)).toBe(out);
+  expectPoint(out, 2, -6, 1.5);
 });
 
 test.each([
@@ -82,10 +97,10 @@ test.each([
   ["setRotationY", Vector3.UNIT_Z, [1, 0, 0]],
   ["setRotationZ", Vector3.UNIT_X, [0, 1, 0]],
 ] as const)("%s follows the right-hand rule", (rotation, point, [x, y, z]) => {
-  const out = new Vector3();
-  expect(new Matrix4()[rotation](Math.PI / 2).transformPoint(point, out)).toBe(
-    out,
-  );
+  const out = new MutableVector3();
+  expect(
+    new Matrix4()[rotation](Math.PI / 2).transformPointInto(point, out),
+  ).toBe(out);
   expectPoint(out, x, y, z);
 });
 
@@ -94,13 +109,13 @@ test("composes right to left and supports output aliasing either operand", () =>
   const scale = new Matrix4().setScale(2, 3, 4);
   const product = new Matrix4();
   const point = new Vector3(1, 2, 3);
-  const out = new Vector3();
+  const out = new MutableVector3();
 
   expect(translation.multiply(scale, product)).toBe(product);
-  product.transformPoint(point, out);
+  product.transformPointInto(point, out);
   expectPoint(out, 6, 11, 18);
 
-  scale.multiply(translation, product).transformPoint(point, out);
+  scale.multiply(translation, product).transformPointInto(point, out);
   expectPoint(out, 10, 21, 36);
   expect(elements(translation)).toEqual(
     elements(new Matrix4().setTranslation(4, 5, 6)),
@@ -108,16 +123,16 @@ test("composes right to left and supports output aliasing either operand", () =>
   expect(elements(scale)).toEqual(elements(new Matrix4().setScale(2, 3, 4)));
 
   expect(translation.multiply(scale)).toBe(translation);
-  translation.transformPoint(point, out);
+  translation.transformPointInto(point, out);
   expectPoint(out, 6, 11, 18);
 
   translation.setTranslation(4, 5, 6);
   expect(translation.multiply(scale, scale)).toBe(scale);
-  scale.transformPoint(point, out);
+  scale.transformPointInto(point, out);
   expectPoint(out, 6, 11, 18);
 
   expect(translation.multiply(translation, translation)).toBe(translation);
-  translation.transformPoint(point, out);
+  translation.transformPointInto(point, out);
   expectPoint(out, 9, 12, 15);
 });
 
@@ -129,10 +144,12 @@ test("divides by homogeneous w and preserves the output at w = 0", () => {
     0, 0, 1, 1,
     0, 0, 0, 0,
   );
-  const out = new Vector3();
-  expect(matrix.transformPoint(new Vector3(6, 8, 2), out)).toBe(out);
+  const out = new MutableVector3();
+  expect(matrix.transformPointInto(new Vector3(6, 8, 2), out)).toBe(out);
   expectPoint(out, 3, 4, 1);
-  expect(matrix.transformPoint(new Vector3(6, 8, 0), out)).toBeUndefined();
+  const invalid = new Vector3(6, 8, 0);
+  expect(matrix.transformPointInto(invalid, out)).toBeUndefined();
+  expect(matrix.transformPoint(invalid)).toBeUndefined();
   expectPoint(out, 3, 4, 1);
 });
 
@@ -141,11 +158,11 @@ test("inverts a composed affine transform and round-trips a point in place", () 
     .setTranslation(7, 4, -3)
     .multiply(new Matrix4().setRotationY(Math.PI / 3))
     .multiply(new Matrix4().setScale(2, 0.5, -4));
-  const point = new Vector3(-2, 3, 5);
-  matrix.transformPoint(point, point);
+  const point = new MutableVector3(-2, 3, 5);
+  matrix.transformPointInto(point, point);
 
   expect(matrix.invert()).toBe(matrix);
-  expect(matrix.transformPoint(point, point)).toBe(point);
+  expect(matrix.transformPointInto(point, point)).toBe(point);
   expectPoint(point, -2, 3, 5);
 });
 

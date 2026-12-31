@@ -1,4 +1,4 @@
-import { type Vector3, type Vector3Like } from "./Vector3";
+import { type MutableVector3, Vector3, type Vector3Like } from "./Vector3";
 
 type Column = [number, number, number, number];
 type Elements = [...Column, ...Column, ...Column, ...Column];
@@ -230,21 +230,42 @@ export class Matrix4 {
   }
 
   /**
-   * Transforms (x, y, z, 1) and writes the point after division by w.
-   * The output may be the input point. If w is zero or non-finite,
-   * returns undefined and leaves the output unchanged.
+   * Returns the transformed point after division by w, or undefined when w
+   * is zero or non-finite.
    */
-  transformPoint(point: Vector3Like, out: Vector3): Vector3 | undefined {
+  transformPoint(point: Vector3Like): Vector3 | undefined {
+    return this.#transformPoint(point);
+  }
+
+  /**
+   * Writes the transformed point to a reusable output, which may be the input.
+   * If w is zero or non-finite, returns undefined and leaves the output unchanged.
+   */
+  transformPointInto(
+    point: Vector3Like,
+    out: MutableVector3,
+  ): MutableVector3 | undefined {
+    return this.#transformPoint(point, out);
+  }
+
+  #transformPoint(point: Vector3Like): Vector3 | undefined;
+  #transformPoint(
+    point: Vector3Like,
+    out: MutableVector3,
+  ): MutableVector3 | undefined;
+  #transformPoint(
+    point: Vector3Like,
+    out?: MutableVector3,
+  ): Vector3 | MutableVector3 | undefined {
     const { x, y, z } = point;
     const m = this.#elements;
     const w = m[3] * x + m[7] * y + m[11] * z + m[15];
     if (w === 0 || !Number.isFinite(w)) {
       return undefined;
     }
-    return out.set(
-      (m[0] * x + m[4] * y + m[8] * z + m[12]) / w,
-      (m[1] * x + m[5] * y + m[9] * z + m[13]) / w,
-      (m[2] * x + m[6] * y + m[10] * z + m[14]) / w,
-    );
+    const tx = (m[0] * x + m[4] * y + m[8] * z + m[12]) / w;
+    const ty = (m[1] * x + m[5] * y + m[9] * z + m[13]) / w;
+    const tz = (m[2] * x + m[6] * y + m[10] * z + m[14]) / w;
+    return out ? out.set(tx, ty, tz) : new Vector3(tx, ty, tz);
   }
 }
