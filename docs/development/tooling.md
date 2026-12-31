@@ -24,7 +24,7 @@ pnpm check
 | `pnpm typecheck` | Strict TypeScript checks for the library |
 | `pnpm lint` | ESLint checks for source and tests |
 | `pnpm format` | Prettier formatting check without rewriting files |
-| `pnpm test` | Vitest import test in Node.js |
+| `pnpm test` | Vitest unit tests in Node.js |
 | `pnpm build` | ES module and type declarations in `dist/` |
 | `pnpm test:browser` | Playwright tests for the built module and WebGL 2 engine |
 
@@ -32,4 +32,4 @@ pnpm check
 
 ## Current coverage
 
-Node.js tests cover importing the public entry point without a DOM. Browser tests cover module loading, pixel clearing, unavailable WebGL 2, repeated disposal and context loss when the browser supports `WEBGL_lose_context`. The package is private to prevent accidental publication.
+The unit tests cover Vector3 operations and confirm that the entry point loads in Node.js. Browser tests cover loading the built module, pixel clearing, unavailable WebGL 2, repeated disposal and context loss when the browser supports `WEBGL_lose_context`. The package is private to prevent accidental publication.

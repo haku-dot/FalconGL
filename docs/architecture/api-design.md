@@ -77,6 +77,26 @@ Context loss ends the session automatically. The engine does not request restora
 
 Use public constructors for independent values such as `Vector2`, `Vector3`, `Matrix3`, `Matrix4` and `Quaternion`. These values need no engine, scene registration or GPU cleanup. Once published, their constructors and runtime class identity become part of the compatibility contract.
 
+#### Vector3 operations
+
+`Vector3` stores three writable components. Each omitted constructor argument
+defaults to zero. Use `set(x, y, z)` to replace the components of an existing
+vector.
+
+- `add`, `subtract`, `scale`, `cross` and `normalize` write into the receiver by
+  default. Pass an output vector to write to it instead. These methods return
+  the output and support using either operand as the output.
+- `dot` and `length` return numbers and leave their operands unchanged.
+- `normalize` writes `(0, 0, 0)` for a zero-length vector, even when the output
+  already contains a different value.
+
+`Vector3.ZERO` and `Vector3.ONE` are shared, read-only component values for
+`(0, 0, 0)` and `(1, 1, 1)`. Pass them as operands to methods such as
+`vector.add(Vector3.ONE)`. An output must be a writable `Vector3`.
+
+`Vector3.UNIT_X`, `Vector3.UNIT_Y` and `Vector3.UNIT_Z` provide shared,
+read-only values for the positive X, Y and Z unit directions, respectively.
+
 ## Defaults and integration
 
 - Choose predictable names, minimal setup and low-cost defaults.
