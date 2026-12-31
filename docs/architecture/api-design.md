@@ -129,6 +129,28 @@ and ill-conditioned matrices can cause overflow, underflow or loss of precision.
 by its homogeneous `w`. The output vector may also be the input. A zero or
 non-finite `w` returns `undefined` and preserves the output.
 
+#### Quaternion rotations
+
+`Quaternion` is an immutable value with read-only components in `(x, y, z, w)`
+order, with `w` as the scalar part. `new Quaternion(x, y, z, w)` accepts raw
+components. `new Quaternion()` produces the identity rotation `(0, 0, 0, 1)`.
+Use `Quaternion.IDENTITY` to share the identity value without allocating a
+quaternion on each use.
+
+- `Quaternion.fromAxisAngle(axis, angle)` accepts a `Vector3Like` axis of any
+  length. Angles use radians and follow the right-hand rule. A zero axis,
+  non-finite axis component or non-finite angle returns `Quaternion.IDENTITY`.
+- `normalize()` returns a unit quaternion. All-zero or non-finite components
+  return `Quaternion.IDENTITY`.
+- `a.multiply(b)` returns the Hamilton product `A × B`, so `B` acts first, as
+  with `Matrix4`. The product is not normalized automatically.
+- `toMatrix4(out)` overwrites a caller-owned `Matrix4` with the corresponding
+  rotation. It accepts finite non-unit values, and `q` and `-q` yield the
+  same rotation. All-zero or non-finite components write the identity matrix.
+
+Normalization and multiplication leave their operands unchanged. Matrix
+conversion returns the supplied matrix, allowing callers to reuse its storage.
+
 ## Defaults and integration
 
 - Choose predictable names, minimal setup and low-cost defaults.
