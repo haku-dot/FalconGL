@@ -5,73 +5,40 @@ export interface Vector3Like {
   readonly z: number;
 }
 
-const ZERO: Vector3Like = Object.freeze({ x: 0, y: 0, z: 0 });
-const ONE: Vector3Like = Object.freeze({ x: 1, y: 1, z: 1 });
-const UNIT_X: Vector3Like = Object.freeze({ x: 1, y: 0, z: 0 });
-const UNIT_Y: Vector3Like = Object.freeze({ x: 0, y: 1, z: 0 });
-const UNIT_Z: Vector3Like = Object.freeze({ x: 0, y: 0, z: 1 });
-
-/**
- * A mutable three-dimensional vector with independently stored components.
- *
- * @remarks
- * Operations that produce a vector write into the receiver by default.
- * Pass a writable output vector to reuse its storage. It may alias a writable
- * operand, and the operation returns that same output object.
- */
-export class Vector3 implements Vector3Like {
-  /** Shared read-only components (0, 0, 0). */
-  static get ZERO(): Vector3Like {
-    return ZERO;
-  }
-
-  /** Shared read-only components (1, 1, 1). */
-  static get ONE(): Vector3Like {
-    return ONE;
-  }
-
-  /** Shared read-only unit components along the positive X axis (1, 0, 0). */
-  static get UNIT_X(): Vector3Like {
-    return UNIT_X;
-  }
-
-  /** Shared read-only unit components along the positive Y axis (0, 1, 0). */
-  static get UNIT_Y(): Vector3Like {
-    return UNIT_Y;
-  }
-
-  /** Shared read-only unit components along the positive Z axis (0, 0, 1). */
-  static get UNIT_Z(): Vector3Like {
-    return UNIT_Z;
-  }
-
-  /** Creates a vector. Each omitted component defaults to zero. */
+abstract class Vector3Operations implements Vector3Like {
   constructor(
-    public x: number = 0,
-    public y: number = 0,
-    public z: number = 0,
+    public readonly x: number = 0,
+    public readonly y: number = 0,
+    public readonly z: number = 0,
   ) {}
 
-  /** Replaces the components of this vector and returns it. */
-  set(x: number, y: number, z: number): Vector3 {
-    this.x = x;
-    this.y = y;
-    this.z = z;
-    return this;
+  /** Returns the sum of this vector and the other vector. */
+  add(other: Vector3Like): Vector3 {
+    return new Vector3(this.x + other.x, this.y + other.y, this.z + other.z);
   }
 
   /** Writes this vector plus the other vector to the output. */
-  add(other: Vector3Like, out: Vector3 = this): Vector3 {
+  addInto(other: Vector3Like, out: MutableVector3): MutableVector3 {
     return out.set(this.x + other.x, this.y + other.y, this.z + other.z);
   }
 
+  /** Returns the difference between this vector and the other vector. */
+  subtract(other: Vector3Like): Vector3 {
+    return new Vector3(this.x - other.x, this.y - other.y, this.z - other.z);
+  }
+
   /** Writes this vector minus the other vector to the output. */
-  subtract(other: Vector3Like, out: Vector3 = this): Vector3 {
+  subtractInto(other: Vector3Like, out: MutableVector3): MutableVector3 {
     return out.set(this.x - other.x, this.y - other.y, this.z - other.z);
   }
 
+  /** Returns this vector multiplied by a scalar. */
+  scale(scalar: number): Vector3 {
+    return new Vector3(this.x * scalar, this.y * scalar, this.z * scalar);
+  }
+
   /** Writes this vector multiplied by a scalar to the output. */
-  scale(scalar: number, out: Vector3 = this): Vector3 {
+  scaleInto(scalar: number, out: MutableVector3): MutableVector3 {
     return out.set(this.x * scalar, this.y * scalar, this.z * scalar);
   }
 
@@ -80,13 +47,23 @@ export class Vector3 implements Vector3Like {
     return this.x * other.x + this.y * other.y + this.z * other.z;
   }
 
-  /** Writes the right-handed cross product of this vector and the other vector. */
-  cross(other: Vector3Like, out: Vector3 = this): Vector3 {
-    return out.set(
-      this.y * other.z - this.z * other.y,
-      this.z * other.x - this.x * other.z,
-      this.x * other.y - this.y * other.x,
-    );
+  /** Returns the right-handed cross product of this vector and the other vector. */
+  cross(other: Vector3Like): Vector3 {
+    return this.#cross(other);
+  }
+
+  /** Writes the right-handed cross product to the output. */
+  crossInto(other: Vector3Like, out: MutableVector3): MutableVector3 {
+    return this.#cross(other, out);
+  }
+
+  #cross(other: Vector3Like): Vector3;
+  #cross(other: Vector3Like, out: MutableVector3): MutableVector3;
+  #cross(other: Vector3Like, out?: MutableVector3): Vector3 | MutableVector3 {
+    const x = this.y * other.z - this.z * other.y;
+    const y = this.z * other.x - this.x * other.z;
+    const z = this.x * other.y - this.y * other.x;
+    return out ? out.set(x, y, z) : new Vector3(x, y, z);
   }
 
   /** Returns the Euclidean length without changing this vector. */
@@ -95,10 +72,20 @@ export class Vector3 implements Vector3Like {
   }
 
   /**
-   * Writes a unit vector in the same direction to the output.
-   * A zero-length vector writes (0, 0, 0) to the output.
+   * Returns a unit vector in the same direction, or Vector3.ZERO for zero length.
    */
-  normalize(out: Vector3 = this): Vector3 {
+  normalize(): Vector3 {
+    return this.#normalize();
+  }
+
+  /** Writes the unit vector to the output, or (0, 0, 0) for zero length. */
+  normalizeInto(out: MutableVector3): MutableVector3 {
+    return this.#normalize(out);
+  }
+
+  #normalize(): Vector3;
+  #normalize(out: MutableVector3): MutableVector3;
+  #normalize(out?: MutableVector3): Vector3 | MutableVector3 {
     // Scale first so finite components can be normalized even when their
     // original length would overflow or round to a subnormal value.
     const maxComponent = Math.max(
@@ -107,13 +94,72 @@ export class Vector3 implements Vector3Like {
       Math.abs(this.z),
     );
     if (maxComponent === 0) {
-      return out.set(0, 0, 0);
+      return out ? out.set(0, 0, 0) : Vector3.ZERO;
     }
 
     const x = this.x / maxComponent;
     const y = this.y / maxComponent;
     const z = this.z / maxComponent;
     const length = Math.hypot(x, y, z);
-    return out.set(x / length, y / length, z / length);
+    return out
+      ? out.set(x / length, y / length, z / length)
+      : new Vector3(x / length, y / length, z / length);
+  }
+}
+
+/** An immutable three-dimensional vector. */
+export class Vector3 extends Vector3Operations {
+  declare private readonly immutable: void;
+
+  /** Shared zero vector. */
+  static get ZERO(): Vector3 {
+    return ZERO;
+  }
+
+  /** Shared vector with all components set to one. */
+  static get ONE(): Vector3 {
+    return ONE;
+  }
+
+  /** Shared unit vector along the positive X axis. */
+  static get UNIT_X(): Vector3 {
+    return UNIT_X;
+  }
+
+  /** Shared unit vector along the positive Y axis. */
+  static get UNIT_Y(): Vector3 {
+    return UNIT_Y;
+  }
+
+  /** Shared unit vector along the positive Z axis. */
+  static get UNIT_Z(): Vector3 {
+    return UNIT_Z;
+  }
+
+  /** Creates a vector. Each omitted component defaults to zero. */
+  constructor(x = 0, y = 0, z = 0) {
+    super(x, y, z);
+    Object.freeze(this);
+  }
+}
+
+const ZERO = new Vector3();
+const ONE = new Vector3(1, 1, 1);
+const UNIT_X = new Vector3(1, 0, 0);
+const UNIT_Y = new Vector3(0, 1, 0);
+const UNIT_Z = new Vector3(0, 0, 1);
+
+/** Writable three-dimensional vector for reuse as an output. Defaults to zero. */
+export class MutableVector3 extends Vector3Operations {
+  declare x: number;
+  declare y: number;
+  declare z: number;
+
+  /** Replaces all components and returns the same output. */
+  set(x: number, y: number, z: number): this {
+    this.x = x;
+    this.y = y;
+    this.z = z;
+    return this;
   }
 }
