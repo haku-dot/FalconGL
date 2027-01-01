@@ -16,4 +16,6 @@
 - Run relevant tests and build the library when available.
 - Report the browser, device and any skipped checks.
 
+See [Development tools](tooling.md) for the checks run by GitHub Actions.
+
 See [Performance evaluation](performance.md) for measurement procedures.

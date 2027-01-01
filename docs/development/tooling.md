@@ -17,6 +17,13 @@ pnpm install --frozen-lockfile
 pnpm check
 ```
 
+GitHub Actions runs the same checks on Ubuntu for pull requests targeting
+`main` and pushes to `main`. The `CI` workflow installs the Playwright-managed
+Chromium and runs `pnpm check` with `CHROME_CHANNEL=chromium`.
+
+To use that browser locally, run `pnpm exec playwright install chromium` and
+set `CHROME_CHANNEL=chromium` in your shell before running `pnpm check`.
+
 ## Run an individual check
 
 | Command | What it checks or produces |
